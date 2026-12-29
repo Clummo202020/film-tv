@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addons>
+<addon id="repository.filmandtv" name="Film &amp; TV Repository" version="1.0.0" provider-name="Clummo202020">
+    <extension point="xbmc.addon.repository" name="Film &amp; TV Repository">
+        <dir>
+            <info compressed="false">https://clummo202020.github.io/film-tv/addons.xml</info>
+            <checksum>https://clummo202020.github.io/film-tv/addons.xml.md5</checksum>
+            <datadir zip="true">https://clummo202020.github.io/film-tv/</datadir>
+        </dir>
+    </extension>
+    <extension point="xbmc.addon.metadata">
+        <summary lang="en_GB">Installs and updates Film &amp; TV</summary>
+        <description lang="en_GB">Keeps the Film &amp; TV addon up to date.</description>
+        <platform>all</platform>
+        <assets>
+            <icon>icon.png</icon>
+            <fanart>fanart.jpg</fanart>
+        </assets>
+    </extension>
+</addon>
+<addon id="plugin.video.filmandtv" name="Film &amp; TV" version="1.0.0" provider-name="Film &amp; TV">
+    <requires>
+        <import addon="xbmc.python" version="3.0.1"/>
+    </requires>
+    <extension point="xbmc.python.pluginsource" library="default.py">
+        <provides>video</provides>
+    </extension>
+    <extension point="xbmc.addon.metadata">
+        <summary lang="en_GB">Browse films and TV, play what you own, and watch public-domain films</summary>
+        <description lang="en_GB">Browse trending, popular and top-rated films and shows, genres and people. Titles in your Kodi library, or in folders you add from your drives and network shares, play straight away. For anything else, Film &amp; TV shows which services carry it in your region. Make your own lists of titles and files. Also includes public-domain films from the Internet Archive.</description>
+        <disclaimer lang="en_GB">This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability data is provided by JustWatch.</disclaimer>
+        <platform>all</platform>
+        <license>MIT</license>
+        <assets>
+            <icon>icon.png</icon>
+            <fanart>fanart.jpg</fanart>
+        </assets>
+    </extension>
+</addon>
+</addons>
