@@ -18,7 +18,7 @@
         </assets>
     </extension>
 </addon>
-<addon id="plugin.video.filmandtv" name="Film &amp; TV" version="1.3.0" provider-name="Film &amp; TV">
+<addon id="plugin.video.filmandtv" name="Film &amp; TV" version="1.3.1" provider-name="Film &amp; TV">
     <requires>
         <import addon="xbmc.python" version="3.0.1"/>
     </requires>
@@ -28,7 +28,7 @@
     <extension point="xbmc.addon.metadata">
         <summary lang="en_GB">Browse films and TV, play what you own, and watch public-domain films</summary>
         <description lang="en_GB">Browse trending, popular and top-rated films and shows, genres and people. Titles in your Kodi library, or in folders you add from your drives and network shares, play straight away. For anything else, Film &amp; TV shows which services carry it in your region. Make your own lists of titles and files. Also includes public-domain films from the Internet Archive.</description>
-        <disclaimer lang="en_GB">Prime Video titles open in the separate, unofficial Amazon VOD addon, if installed. Not affiliated with Amazon. This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability data is provided by JustWatch.</disclaimer>
+        <disclaimer lang="en_GB">This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability data is provided by JustWatch.</disclaimer>
         <platform>all</platform>
         <license>MIT</license>
         <assets>
