@@ -18,7 +18,7 @@
         </assets>
     </extension>
 </addon>
-<addon id="plugin.video.filmandtv" name="Film &amp; TV" version="1.8.1" provider-name="Film &amp; TV">
+<addon id="plugin.video.filmandtv" name="Film &amp; TV" version="2.0.0" provider-name="Film &amp; TV">
     <requires>
         <import addon="xbmc.python" version="3.0.1"/>
     </requires>
@@ -27,9 +27,9 @@
     </extension>
     <extension point="xbmc.service" library="service.py"/>
     <extension point="xbmc.addon.metadata">
-        <summary lang="en_GB">Browse films and TV, and play what you own</summary>
-        <description lang="en_GB">Browse trending, popular and top-rated films and shows, and genres. Titles in your Kodi library, or in folders you add from your drives and network shares, play straight away. For anything else, Film &amp; TV shows which services carry it in your region. Make your own lists of titles and files.</description>
-        <disclaimer lang="en_GB">This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability data is provided by JustWatch.</disclaimer>
+        <summary lang="en_GB">Browse and play the films and TV shows on your own storage</summary>
+        <description lang="en_GB">Lists the films and TV shows in folders you choose, with artwork and info. Remembers where you stopped, shows the next episode of each show, and lets you make your own lists.</description>
+        <disclaimer lang="en_GB">This product uses the TMDB API but is not endorsed or certified by TMDB.</disclaimer>
         <platform>all</platform>
         <license>MIT</license>
         <assets>
