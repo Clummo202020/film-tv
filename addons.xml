@@ -18,7 +18,7 @@
         </assets>
     </extension>
 </addon>
-<addon id="plugin.video.filmandtv" name="Film &amp; TV" version="2.5.5" provider-name="Film &amp; TV">
+<addon id="plugin.video.filmandtv" name="Film &amp; TV" version="2.6.0" provider-name="Film &amp; TV">
     <requires>
         <import addon="xbmc.python" version="3.0.1"/>
     </requires>
@@ -29,7 +29,7 @@
     <extension point="xbmc.addon.metadata">
         <summary lang="en_GB">Browse and play the films and TV shows on your own storage</summary>
         <description lang="en_GB">Lists the films and TV shows in folders you choose, with artwork and info. Remembers where you stopped, and shows the next episode of each show.</description>
-        <disclaimer lang="en_GB">This product uses the TMDB API but is not endorsed or certified by TMDB.</disclaimer>
+        <disclaimer lang="en_GB">This product uses the TMDB API but is not endorsed or certified by TMDB. Film &amp; TV uses Trakt but is not endorsed or certified by Trakt.</disclaimer>
         <platform>all</platform>
         <license>MIT</license>
         <assets>
