@@ -18,7 +18,7 @@
         </assets>
     </extension>
 </addon>
-<addon id="plugin.video.filmandtv" name="Film &amp; TV" version="2.5.1" provider-name="Film &amp; TV">
+<addon id="plugin.video.filmandtv" name="Film &amp; TV" version="2.5.2" provider-name="Film &amp; TV">
     <requires>
         <import addon="xbmc.python" version="3.0.1"/>
     </requires>
