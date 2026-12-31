@@ -38,7 +38,8 @@ public class MainActivity extends Activity {
     private ListView list;
     private TextView where;
     private File folder;  // null on the first page
-    private volatile boolean looking;
+    private volatile boolean looking, checked;
+    private final List<File> films = new ArrayList<>(), marked = new ArrayList<>(), unmarked = new ArrayList<>();
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -58,7 +59,7 @@ public class MainActivity extends Activity {
         int edge = Math.round(32 * getResources().getDisplayMetrics().density);
         page.setPadding(edge, edge / 2, edge, 0);
         TextView title = new TextView(this);
-        title.setText("Sound Test 0.3");
+        title.setText("Sound Test 0.4");
         title.setTextSize(26);
         title.setTextColor(Color.WHITE);
         where = new TextView(this);
@@ -100,6 +101,25 @@ public class MainActivity extends Activity {
             for (int n = roots.size() - 1; n >= 0; n--) look(roots.get(n), 0);  // the USB drive first
             looking = false;
             runOnUiThread(() -> { if (folder == null && !isDestroyed()) show(null); });
+            for (File film : films) {
+                if (isDestroyed() || (marked.size() >= EACH && unmarked.size() >= EACH)) break;
+                List<Mkv.Sub> subs = Mkv.subtitles(film);
+                boolean[] partial = Mkv.partial(subs, 0);
+                boolean labelled = false, guessed = false, whole = false;
+                for (int n = 0; n < partial.length; n++) {
+                    if (!subs.get(n).english()) continue;
+                    boolean says = subs.get(n).forced || Subs.named(subs.get(n).name, Subs.FORCED);
+                    labelled |= says;
+                    guessed |= partial[n] && !says && !Subs.named(subs.get(n).name, new String[] {"sign", "song", "commentary"});
+                    whole |= !partial[n];
+                }
+                synchronized (suggested) {
+                    if (labelled && marked.size() < EACH) marked.add(film);
+                    else if (!labelled && guessed && whole && unmarked.size() < EACH) unmarked.add(film);
+                }
+            }
+            checked = true;
+            runOnUiThread(() -> { if (folder == null && !isDestroyed()) show(null); });
         }).start();
     }
 
@@ -117,6 +137,7 @@ public class MainActivity extends Activity {
             if (file.isDirectory()) {
                 if (!name.startsWith(".") && !(depth == 0 && name.equals("android"))) look(file, depth + 1);
             } else if (VIDEO.matcher(name).matches() && !name.contains("sample")) {
+                if (name.endsWith(".mkv") && films.size() < 2000) films.add(file);
                 for (Map.Entry<String, Pattern> format : formats.entrySet()) {
                     if (!format.getValue().matcher(name).matches()) continue;
                     synchronized (suggested) {
@@ -137,6 +158,9 @@ public class MainActivity extends Activity {
                     + "\n" + (looking ? "Looking for files to try..." : "Files to try, going by their names. Or browse the folders at the end."));
             rows.add(new Row("Frame rate matching is " + (matching() ? "ON" : "OFF") + ".   Select to turn it " + (matching() ? "off" : "on"), null));
             synchronized (suggested) {
+                if (!looking && !checked) rows.add(new Row("Looking for films with forced subtitles...", null));
+                for (File film : marked) rows.add(new Row("Forced subtitles:   " + film.getName(), film));
+                for (File film : unmarked) rows.add(new Row("Forced, but not labelled:   " + film.getName(), film));
                 for (String format : formats.keySet()) {
                     for (File file : suggested.getOrDefault(format, new ArrayList<>())) rows.add(new Row(format + ":   " + file.getName(), file));
                 }
@@ -165,6 +189,7 @@ public class MainActivity extends Activity {
 
     private void open(Row row) {
         if (row.file == null) {
+            if (row.text.startsWith("Looking")) return;
             getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("matching", !matching()).apply();
             show(null);
             return;

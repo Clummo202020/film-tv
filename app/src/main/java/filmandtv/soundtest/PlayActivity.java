@@ -28,6 +28,7 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.analytics.AnalyticsListener;
 import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.ui.CaptionStyleCompat;
 import androidx.media3.ui.PlayerView;
 import java.io.File;
 import java.util.ArrayList;
@@ -48,6 +49,8 @@ public class PlayActivity extends Activity implements AnalyticsListener, Player.
     private int dropped, gaps;
     private final StringBuilder stages = new StringBuilder();
     private boolean known, seen, matching, stopped;
+    private volatile List<Mkv.Sub> inFile = new ArrayList<>();
+    private Subs subs;
     private float rate;
     private String source = "", tv = "", before = "";
     private volatile boolean measured;
@@ -86,6 +89,7 @@ public class PlayActivity extends Activity implements AnalyticsListener, Player.
         before = FrameRate.now(this);
         new Thread(() -> {
             float found = FrameRate.inFile(film);
+            inFile = Mkv.subtitles(film);
             runOnUiThread(() -> {
                 if (isDestroyed() || isFinishing()) return;
                 rate = found;
@@ -103,7 +107,10 @@ public class PlayActivity extends Activity implements AnalyticsListener, Player.
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON).setEnableDecoderFallback(true);
         player = new ExoPlayer.Builder(this, renderers).setMediaSourceFactory(new DefaultMediaSourceFactory(DiskSource::new)).setAudioAttributes(Sound.FILM, true).build();
         player.addAnalyticsListener(this);
+        subs = new Subs(player, inFile);
         view.setPlayer(player);
+        view.getSubtitleView().setStyle(new CaptionStyleCompat(0xFFE8E8E8, Color.TRANSPARENT, Color.TRANSPARENT, CaptionStyleCompat.EDGE_TYPE_OUTLINE, Color.BLACK, null));
+        view.getSubtitleView().setFractionalTextSize(0.05f);
         player.setMediaItem(MediaItem.fromUri(Uri.fromFile(film)));
         player.setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF);
         if (rate == 0) player.setVideoFrameMetadataListener((time, release, format, media) -> measure(time));
@@ -135,7 +142,7 @@ public class PlayActivity extends Activity implements AnalyticsListener, Player.
     }
 
     private final Runnable tick = new Runnable() {
-        @Override public void run() { write(); later.postDelayed(this, 500); }
+        @Override public void run() { if (player != null) subs.tick(); write(); later.postDelayed(this, 500); }
     };
     private final Runnable hide = () -> { if (!pinned && problem.isEmpty()) panel.setVisibility(TextView.GONE); };
 
@@ -182,9 +189,9 @@ public class PlayActivity extends Activity implements AnalyticsListener, Player.
                 + "\nFrames dropped:   " + dropped
                 + "\n" + clock(player.getCurrentPosition()) + " of " + clock(player.getDuration()) + (player.isPlaying() ? "" : "   (" + (player.getPlaybackState() == Player.STATE_BUFFERING ? "loading" : "paused") + ")")
                 + "\n\nTimings:   " + (stages.length() == 0 ? String.format(Locale.UK, "waiting, %.0fs so far", (android.os.SystemClock.elapsedRealtime() - DiskSource.began) / 1000f) : stages)
-                + "\nVisits to the drive:" + DiskSource.report()
+                + subs.report()
                 + (problem.isEmpty() ? "" : "\n\nPROBLEM: " + problem)
-                + "\n\nSelect: pause    Left / Right: 10 seconds    Up: 10 minutes on    Down: next sound track    Menu or Play: hide this";
+                + "\n\nSelect: pause    Left / Right: 10 seconds    Up: 10 minutes on    Down: next sound track\nRewind: what did they say?    Fast forward: next subtitles    Play: hide this";
         panel.setText(text);
     }
 
@@ -195,10 +202,20 @@ public class PlayActivity extends Activity implements AnalyticsListener, Player.
             case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER:
                 if (down && event.getRepeatCount() == 0) { if (player.getPlayWhenReady()) player.pause(); else player.play(); glance(); }
                 return true;
-            case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_MEDIA_REWIND:
+            case KeyEvent.KEYCODE_MEDIA_REWIND:
+                if (down && event.getRepeatCount() == 0) {
+                    String say = subs.missedWords();
+                    note("rewind pressed, " + say);
+                    if (!say.isEmpty()) Toast.makeText(this, say, Toast.LENGTH_SHORT).show();
+                }
+                return true;
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
+                if (down && event.getRepeatCount() == 0) { subs.next(); glance(); }
+                return true;
+            case KeyEvent.KEYCODE_DPAD_LEFT:
                 if (down) skip(-10000);
                 return true;
-            case KeyEvent.KEYCODE_DPAD_RIGHT: case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
                 if (down) skip(10000);
                 return true;
             case KeyEvent.KEYCODE_DPAD_UP:
@@ -239,7 +256,7 @@ public class PlayActivity extends Activity implements AnalyticsListener, Player.
     }
 
     // ---- what the player reports
-    @Override public void onTracksChanged(EventTime when, Tracks tracks) { if (!known && !tracks.isEmpty()) { known = true; stage("file understood"); } }
+    @Override public void onTracksChanged(EventTime when, Tracks tracks) { if (!known && !tracks.isEmpty()) { known = true; stage("file understood"); later.post(() -> { if (player != null) { subs.begin(player.getCurrentTracks()); note(subs.report().trim()); } }); } }
     @Override public void onRenderedFirstFrame(EventTime when, Object where, long ms) { if (!seen) { seen = true; stage("picture"); } }
     @Override public void onAudioInputFormatChanged(EventTime when, Format format, DecoderReuseEvaluation reuse) { audio = format; note("in the file " + Sound.inFile(format)); }
     @Override public void onVideoInputFormatChanged(EventTime when, Format format, DecoderReuseEvaluation reuse) { video = format; }

@@ -29,13 +29,8 @@ jobs:
         run: |
           sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null
           mkdir films
-          make() { ffmpeg -v error -f lavfi -i testsrc2=s=1280x720:r=24 -f lavfi -i "sine=f=440:r=48000" -t 60 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -af "pan=5.1|c0=c0|c1=c0|c2=c0|c3=c0|c4=c0|c5=c0" "${@:2}" "films/$1.mkv"; }
-          make "Film.One.TrueHD.5.1" -c:a truehd -strict -2
-          make "Film.Two.DTS.5.1" -c:a dca -strict -2
-          make "Film.Three.DDP5.1" -c:a eac3
-          make "Film.Four.DD5.1" -c:a ac3
-          ffmpeg -v error -f lavfi -i testsrc2=s=1280x720:r=25 -f lavfi -i "sine=f=440:r=48000" -t 60 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac "films/Recording.Five.AAC.ts"
-          ffmpeg -v error -f lavfi -i testsrc2=s=1280x720:r=24000/1001 -f lavfi -i "sine=f=440:r=48000" -t 60 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a flac "films/Film.Six.FLAC.mkv"
+          sudo apt-get -qq install -y mkvtoolnix >/dev/null
+          python3 films.py
           ls -l films
       - name: Let the pretend TV run at full speed
         run: |

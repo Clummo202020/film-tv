@@ -2,21 +2,22 @@ mkdir -p shots
 a() { timeout 60 adb "$@" || echo "FAILED: adb $*"; }
 shot() { timeout 30 adb exec-out screencap -p > shots/$1.png; }
 key() { a shell input keyevent "$1"; sleep "$2"; }
+play() { a shell am start -n filmandtv.soundtest/.PlayActivity --es path "/sdcard/Movies/$1"; }
 {
 sleep 25
+a root; sleep 5
 a shell settings put global verifier_verify_adb_installs 0
-a shell settings put global package_verifier_enable 0
 a shell mkdir -p /sdcard/Movies
 a push films/. /sdcard/Movies/
 for n in 1 2 3; do timeout 90 adb install --no-streaming -r -g soundtest.apk && break; echo "install again"; sleep 10; done
 a logcat -c
 a shell am start -n filmandtv.soundtest/.MainActivity; sleep 12
 shot 0
-for n in 1 2 3 4 5 6; do
-  key DPAD_CENTER 10; shot $n
-  key DPAD_RIGHT 2; key DPAD_CENTER 1; key DPAD_DOWN 1; shot ${n}b
-  key BACK 3; key DPAD_DOWN 1
-done
-shot 7
+play Film.A.Marked.DD5.1.mkv; sleep 6; shot 1a; sleep 14
+key MEDIA_REWIND 5; shot 1b; sleep 17; shot 1c
+key MEDIA_REWIND 1; key MEDIA_REWIND 1; shot 1d; sleep 20; shot 1e; key MEDIA_REWIND 2; shot 1f; key BACK 3
+play Film.B.Unmarked.DD5.1.mkv; sleep 6; shot 2; key MEDIA_FAST_FORWARD 2; shot 2b; key BACK 3
+play Film.C.Foreign.DD5.1.mkv; sleep 6; shot 3; key BACK 3
+play Film.D.None.DD5.1.mkv; sleep 6; key MEDIA_REWIND 1; shot 4; key BACK 3
 } 2>&1 | tee shots/steps.txt
-timeout 30 adb logcat -d -s SoundTest AndroidRuntime ActivityTaskManager > shots/log.txt
+timeout 30 adb logcat -d -s SoundTest AndroidRuntime > shots/log.txt
