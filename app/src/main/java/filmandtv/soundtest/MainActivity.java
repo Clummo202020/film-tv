@@ -43,6 +43,12 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        String given = getIntent().getStringExtra("path");
+        if (given != null) {  // asked for one film, over adb
+            startActivity(new Intent(this, PlayActivity.class).putExtra("path", given));
+            finish();
+            return;
+        }
         String atmos = "atmos", hd = "true-?hd", plus = "(ddp|dd\\+|e-?ac-?3)";
         formats.put("Dolby TrueHD Atmos", Pattern.compile("(?=.*" + hd + ")(?=.*" + atmos + ").*"));
         formats.put("Dolby TrueHD", Pattern.compile("(?=.*" + hd + ")(?!.*" + atmos + ").*"));
