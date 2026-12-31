@@ -60,7 +60,7 @@
         <description lang="en_US">Helper for Nimbus Custom. Based on Nimbus Helper 0.0.52 by Ivar Brandt.</description>
     </extension>
 </addon>
-<addon id="skin.nimbus.custom" version="1.2.3" name="Nimbus Custom"
+<addon id="skin.nimbus.custom" version="1.2.4" name="Nimbus Custom"
 	provider-name="Ivar Brandt, modified by Clummo202020">
 	<requires>
 		<import addon="xbmc.gui" version="5.17.0" />
