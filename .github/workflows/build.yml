@@ -1,0 +1,52 @@
+name: Build the test app
+on:
+  push:
+    branches: [app-test]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: "8.13"}
+      - name: Keep the same signing key between builds
+        uses: actions/cache@v4
+        with: {path: ~/.android/debug.keystore, key: signing-key}
+      - name: Build
+        run: |
+          v=$(curl -sf https://repo1.maven.org/maven2/org/jellyfin/media3/media3-ffmpeg-decoder/maven-metadata.xml | grep -oP '(?<=<version>)[0-9.]+\+[0-9]+(?=</version>)' | sort -V | tail -1)
+          echo "decoder $v"
+          gradle -q assembleDebug "-Pdecoder=$v"
+          cp app/build/outputs/apk/debug/app-debug.apk soundtest.apk
+          ls -l soundtest.apk
+      - name: Make short films with different sound
+        run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null
+          mkdir films
+          make() { ffmpeg -v error -f lavfi -i testsrc2=s=1280x720:r=24 -f lavfi -i "sine=f=440:r=48000" -t 60 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -af "pan=5.1|c0=c0|c1=c0|c2=c0|c3=c0|c4=c0|c5=c0" "${@:2}" "films/$1.mkv"; }
+          make "Film.One.TrueHD.5.1" -c:a truehd -strict -2
+          make "Film.Two.DTS.5.1" -c:a dca -strict -2
+          make "Film.Three.DDP5.1" -c:a eac3
+          make "Film.Four.DD5.1" -c:a ac3
+          ls -l films
+      - name: Try it on a pretend Android TV
+        uses: reactivecircus/android-emulator-runner@v2
+        continue-on-error: true
+        with:
+          api-level: 30
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          disable-animations: true
+          script: bash try.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: result
+          path: |
+            soundtest.apk
+            shots/
