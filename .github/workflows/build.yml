@@ -3,7 +3,7 @@ on:
   push:
     branches: [app-test]
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,11 +16,12 @@ jobs:
         with: {gradle-version: "8.13"}
       - name: Keep the same signing key between builds
         uses: actions/cache@v4
-        with: {path: ~/.android/debug.keystore, key: signing-key}
+        with: {path: ~/soundtest.keystore, key: signing-key-2}
       - name: Build
         run: |
           v=$(curl -sf https://repo1.maven.org/maven2/org/jellyfin/media3/media3-ffmpeg-decoder/maven-metadata.xml | grep -oP '(?<=<version>)[0-9.]+\+[0-9]+(?=</version>)' | sort -V | tail -1)
           echo "decoder $v"
+          [ -f ~/soundtest.keystore ] || keytool -genkeypair -keystore ~/soundtest.keystore -storepass android -keypass android -alias test -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Sound Test"
           gradle -q assembleDebug "-Pdecoder=$v"
           cp app/build/outputs/apk/debug/app-debug.apk soundtest.apk
           ls -l soundtest.apk
@@ -49,9 +50,10 @@ jobs:
           profile: tv_1080p
           disable-animations: true
           script: bash try.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: result
-          path: |
-            soundtest.apk
-            shots/
+      - name: Put the result on its own branch
+        if: always()
+        run: |
+          mkdir out && cp soundtest.apk out/ && cp -r shots out/ || true
+          cd out && git init -q -b app-result && git add -A
+          git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Result"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" app-result
