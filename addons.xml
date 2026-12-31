@@ -18,7 +18,7 @@
         </assets>
     </extension>
 </addon>
-<addon id="plugin.video.filmandtv" name="Film &amp; TV" version="2.18.0" provider-name="Andrew and Claude">
+<addon id="plugin.video.filmandtv" name="Film &amp; TV" version="2.19.0" provider-name="Andrew and Claude">
     <requires>
         <import addon="xbmc.python" version="3.0.1"/>
         <import addon="script.module.pil" version="1.1.7" optional="true"/>
@@ -30,7 +30,7 @@
     <extension point="xbmc.addon.metadata">
         <summary lang="en_GB">Browse and play the films and TV shows on your own storage</summary>
         <description lang="en_GB">Lists the films and TV shows in folders you choose, with artwork and info. Remembers where you stopped, and shows the next episode of each show.</description>
-        <disclaimer lang="en_GB">This product uses the TMDB API but is not endorsed or certified by TMDB. Film &amp; TV uses Trakt but is not endorsed or certified by Trakt. Subtitles come from OpenSubtitles.com. Skip times come from TheIntroDB and IntroDB. Artists' artwork comes from TheAudioDB.com.</disclaimer>
+        <disclaimer lang="en_GB">This product uses the TMDB API but is not endorsed or certified by TMDB. Film &amp; TV uses Trakt but is not endorsed or certified by Trakt. Subtitles come from OpenSubtitles.com. Skip times come from TheIntroDB and IntroDB. Artists' artwork comes from TheAudioDB.com and Deezer.</disclaimer>
         <platform>all</platform>
         <license>MIT</license>
         <assets>
@@ -39,7 +39,7 @@
         </assets>
     </extension>
 </addon>
-<addon id="script.nimbus.custom" name="Nimbus Custom Helper" version="1.6.0" provider-name="Ivar Brandt, modified by Andrew and Claude">
+<addon id="script.nimbus.custom" name="Nimbus Custom Helper" version="1.7.0" provider-name="Ivar Brandt, modified by Andrew and Claude">
     <requires>
         <import addon="xbmc.python" version="3.0.0"/>
         <import addon="script.module.requests" version="2.19.1"/>
@@ -72,11 +72,11 @@
         <description lang="en_US">Helper for Nimbus Custom. Based on Nimbus Helper 0.0.52 by Ivar Brandt.</description>
     </extension>
 </addon>
-<addon id="skin.nimbus.custom" version="1.6.0" name="Nimbus Custom"
+<addon id="skin.nimbus.custom" version="1.7.0" name="Nimbus Custom"
 	provider-name="Ivar Brandt, modified by Andrew and Claude">
 	<requires>
 		<import addon="xbmc.gui" version="5.17.0" />
-		<import addon="script.nimbus.custom" version="1.6.0"/>
+		<import addon="script.nimbus.custom" version="1.7.0"/>
 	</requires>
 	<extension point="xbmc.gui.skin" debugging="false">
 		<res width="1920" height="1440" aspect="4:3" default="false" folder="xml" />
