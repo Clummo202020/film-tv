@@ -1,0 +1,21 @@
+package filmandtv.app;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** One thing in a list: a film, an episode, or a show that opens to its episodes. */
+final class Item {
+    String title = "", heading = "", details = "", plot = "", logo = "", fanart = "", poster = "";
+    String path;  // null for a show
+    String id = "", root;  // the show, or the film
+    String show = "";  // empty for a film
+    int season;
+    final List<Long> episodes = new ArrayList<>();
+    final List<String> keys = new ArrayList<>();  // in the history
+    int percent;
+    double position;  // seconds
+    boolean watched;
+
+    boolean isShow() { return path == null; }
+    String name() { return heading.isEmpty() || show.isEmpty() ? title : title + "   " + heading; }
+}

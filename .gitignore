@@ -1,0 +1,8 @@
+build/
+.gradle/
+*.apk
+films/
+shots/
+out/
+__pycache__/
+filmandtv-copy.json

@@ -1,0 +1,178 @@
+package filmandtv.app;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/** Reads the subtitles in an MKV file, with the number of lines in each. The same rules as the Kodi add-on. */
+final class Mkv {
+    private static final int LIMIT = 4 << 20;
+
+    static final class Sub {
+        long number, uid, lines;
+        boolean forced, deaf, described, commentary, text;
+        String language = "eng", name = "", codec = "";
+        boolean english() { return language.toLowerCase(Locale.UK).startsWith("en"); }
+    }
+
+    private interface Each { void take(long id, byte[] data, int from, int to); }
+
+    /** The subtitles in the file, in order. Empty for any other kind of file. */
+    static List<Sub> subtitles(File film) {
+        List<Sub> found = tracks(film);
+        found.removeIf(track -> !track.text);
+        return found;
+    }
+
+    /** The sound tracks and subtitles in the file. */
+    static List<Sub> tracks(File film) {
+        List<Sub> found = new ArrayList<>();
+        if (!film.getName().toLowerCase(Locale.UK).endsWith(".mkv")) return found;
+        try (RandomAccessFile file = new RandomAccessFile(film, "r")) {
+            long[] head = new long[3];
+            element(file, 0, head);
+            if (head[0] != 0x1A45DFA3L) return found;
+            element(file, head[2] + head[1], head);
+            if (head[0] != 0x18538067L) return found;
+            long base = head[2], at = base, end = file.length();
+            byte[] tracks = null, tags = null;
+            Map<Long, Long> places = new HashMap<>();
+            for (int n = 0; n < 40 && at < end - 16; n++) {
+                element(file, at, head);
+                if (head[0] == 0x1F43B675L || head[1] < 0) break;
+                if (head[1] <= LIMIT) {
+                    if (head[0] == 0x1654AE6BL) tracks = bytes(file, head);
+                    if (head[0] == 0x1254C367L) tags = bytes(file, head);
+                    if (head[0] == 0x114D9B74L) places.putAll(places(bytes(file, head), base));
+                }
+                at = head[2] + head[1];
+            }
+            if (tracks == null) return found;
+            Long there = places.get(0x1254C367L);
+            if (tags == null && there != null && there > base && there < end - 16) {  // often at the end of the file
+                element(file, there, head);
+                if (head[0] == 0x1254C367L && head[1] <= LIMIT && head[1] >= 0) tags = bytes(file, head);
+            }
+            Map<Long, Long> lines = tags == null ? new HashMap<>() : lines(tags);
+            children(tracks, 0, tracks.length, (id, data, from, to) -> {
+                if (id != 0xAE) return;
+                Sub sub = new Sub();
+                long[] kind = {0};
+                children(data, from, to, (field, d, a, b) -> {
+                    if (field == 0x83) kind[0] = whole(d, a, b);
+                    if (field == 0xD7) sub.number = whole(d, a, b);
+                    if (field == 0x73C5) sub.uid = whole(d, a, b);
+                    if (field == 0x55AA) sub.forced = whole(d, a, b) != 0;
+                    if (field == 0x55AB) sub.deaf = whole(d, a, b) != 0;
+                    if (field == 0x55AC) sub.described = whole(d, a, b) != 0;
+                    if (field == 0x55AF) sub.commentary = whole(d, a, b) != 0;
+                    if (field == 0x86) sub.codec = text(d, a, b);
+                    if (field == 0x536E) sub.name = text(d, a, b);
+                    if (field == 0x22B59C) sub.language = text(d, a, b);
+                });
+                if (kind[0] != 0x11 && kind[0] != 2) return;
+                sub.text = kind[0] == 0x11;
+                Long count = lines.get(sub.uid);
+                sub.lines = count == null ? 0 : sub.codec.contains("PGS") ? count / 2 : count;  // pictures count when they come and when they go
+                found.add(sub);
+            });
+        } catch (IOException | RuntimeException e) {  // damaged, or not MKV after all
+            return found;
+        }
+        return found;
+    }
+
+    /** Whether each is for the foreign parts only. Full ones have about ten lines a minute. */
+    static boolean[] partial(List<Sub> subs, double minutes) {
+        long longest = 0;
+        for (Sub sub : subs) longest = Math.max(longest, sub.lines);
+        boolean allShort = longest < (minutes > 0 ? minutes * 3 : 150);
+        boolean[] found = new boolean[subs.size()];
+        for (int n = 0; n < found.length; n++) {
+            Sub sub = subs.get(n);
+            found[n] = sub.forced || Subs.named(sub.name, Subs.FORCED) || (allShort ? sub.lines > 0 : sub.lines > 0 && sub.lines < longest * 0.35);
+        }
+        return found;
+    }
+
+    private static Map<Long, Long> places(byte[] seeks, long base) {
+        Map<Long, Long> places = new HashMap<>();
+        children(seeks, 0, seeks.length, (id, data, from, to) -> {
+            long[] pair = {0, 0};
+            if (id == 0x4DBB) children(data, from, to, (field, d, a, b) -> {
+                if (field == 0x53AB) pair[0] = whole(d, a, b);
+                if (field == 0x53AC) pair[1] = whole(d, a, b);
+            });
+            places.put(pair[0], base + pair[1]);
+        });
+        return places;
+    }
+
+    private static Map<Long, Long> lines(byte[] tags) {
+        Map<Long, Long> lines = new HashMap<>();
+        children(tags, 0, tags.length, (id, data, from, to) -> {
+            if (id != 0x7373) return;
+            List<Long> uids = new ArrayList<>();
+            long[] count = {-1};
+            children(data, from, to, (field, d, a, b) -> {
+                if (field == 0x63C0) children(d, a, b, (part, e, p, q) -> { if (part == 0x63C5) uids.add(whole(e, p, q)); });
+                if (field == 0x67C8) {
+                    String[] pair = {"", ""};
+                    children(d, a, b, (part, e, p, q) -> { if (part == 0x45A3) pair[0] = text(e, p, q); if (part == 0x4487) pair[1] = text(e, p, q); });
+                    if (pair[0].startsWith("NUMBER_OF_FRAMES") && pair[1].matches("\\d{1,9}")) count[0] = Long.parseLong(pair[1]);
+                }
+            });
+            if (count[0] >= 0) for (long uid : uids) lines.put(uid, count[0]);
+        });
+        return lines;
+    }
+
+    /** Fills head with the id of the element at a position, its size (-1 if open) and where its contents start. */
+    private static void element(RandomAccessFile file, long at, long[] head) throws IOException {
+        byte[] start = new byte[12];
+        file.seek(at);
+        file.readFully(start);
+        int[] p = {0};
+        head[0] = number(start, p, false);
+        head[1] = number(start, p, true);
+        head[2] = at + p[0];
+    }
+
+    private static byte[] bytes(RandomAccessFile file, long[] head) throws IOException {
+        byte[] data = new byte[(int) head[1]];
+        file.seek(head[2]);
+        file.readFully(data);
+        return data;
+    }
+
+    private static void children(byte[] data, int from, int to, Each each) {
+        int[] at = {from};
+        while (at[0] < to) {
+            long id = number(data, at, false), size = number(data, at, true);
+            if (size < 0 || at[0] + size > to) return;
+            each.take(id, data, at[0], (int) (at[0] + size));
+            at[0] += size;
+        }
+    }
+
+    private static long number(byte[] data, int[] at, boolean size) {
+        int first = data[at[0]++] & 0xFF, more = Integer.numberOfLeadingZeros(first) - 24;
+        if (more > 7) throw new IllegalArgumentException("not Matroska");
+        long value = size ? first & (0x7F >> more) : first;
+        boolean open = size && value == 0x7F >> more;
+        for (int n = 0; n < more; n++) { int b = data[at[0]++] & 0xFF; open &= b == 0xFF; value = value << 8 | b; }
+        return open ? -1 : value;
+    }
+
+    private static long whole(byte[] data, int from, int to) { long value = 0; for (int n = from; n < to; n++) value = value << 8 | data[n] & 0xFF; return value; }
+
+    private static String text(byte[] data, int from, int to) { return new String(data, from, to - from, StandardCharsets.UTF_8).replace("\0", "").trim(); }
+
+    private Mkv() {}
+}

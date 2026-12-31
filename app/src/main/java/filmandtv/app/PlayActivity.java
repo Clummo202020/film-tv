@@ -1,0 +1,371 @@
+package filmandtv.app;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.util.Log;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+import androidx.annotation.OptIn;
+import androidx.media3.common.C;
+import androidx.media3.common.Format;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.Tracks;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.exoplayer.DecoderReuseEvaluation;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.analytics.AnalyticsListener;
+import androidx.media3.exoplayer.audio.AudioSink;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.ui.CaptionStyleCompat;
+import androidx.media3.ui.PlayerView;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/** Plays a film or an episode: the sound untouched, the TV matched to its frame rate, and forced subtitles by themselves. */
+@OptIn(markerClass = UnstableApi.class)
+public class PlayActivity extends Activity implements AnalyticsListener {
+    private static final int[] STEPS = {10, 30, 60, 300, 600};  // seconds, for one click of Left or Right, two, and so on
+    private final Handler later = new Handler(Looper.getMainLooper());
+    private Item item;
+    private ExoPlayer player;
+    private Subs subs;
+    private TextView hint, panel, name, line, times;
+    private View bar, done;
+    private FrameLayout controls;
+    private float scale;
+    private volatile List<Mkv.Sub> inFile = new ArrayList<>();
+    private boolean known, stopped, saved, technical;
+    private int clicks, way, dropped, gaps;
+    private long savedAt;
+    private Format audio, video;
+    private AudioSink.AudioTrackConfig output;
+    private String decoder = "", problem = "", voices = "", tv = "", before = "";
+    private float rate;
+    private volatile boolean measured;
+    private int frames;
+    private long firstFrame, lastFrame = Long.MIN_VALUE;
+
+    /** Asks where to start, if some has been watched, and plays it. */
+    static void open(Activity from, Item item) {
+        if (!new File(item.path).exists()) {
+            Toast.makeText(from, "That file can't be found. Is the drive plugged in?", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (item.position <= 0) { go(from, item, false); return; }
+        new AlertDialog.Builder(from).setTitle(item.title)
+                .setItems(new String[] {"Resume from " + clock((long) (item.position * 1000)), "Start from the beginning"}, (d, n) -> go(from, item, n == 0)).show();
+    }
+
+    private static void go(Activity from, Item item, boolean resume) {
+        Library.playing = item;
+        from.startActivity(new Intent(from, PlayActivity.class).putExtra("start", resume ? (long) (item.position * 1000) : 0));
+    }
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        item = Library.playing;
+        if (item == null || Library.get() == null) { finish(); return; }
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        scale = getResources().getDisplayMetrics().widthPixels / 1920f;
+        FrameLayout page = new FrameLayout(this);
+        page.setBackgroundColor(Color.BLACK);
+        PlayerView view = new PlayerView(this);
+        view.setUseController(false);
+        page.addView(view, new FrameLayout.LayoutParams(-1, -1));
+        controls(page);
+        hint = text(40, true);
+        hint.setBackground(round(0xB0101014, 18));
+        hint.setPadding(px(34), px(20), px(34), px(20));
+        page.addView(hint, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+        ((FrameLayout.LayoutParams) hint.getLayoutParams()).topMargin = px(80);
+        hint.setVisibility(View.GONE);
+        panel = text(24, false);
+        panel.setBackground(round(0xD0101014, 18));
+        panel.setPadding(px(30), px(24), px(30), px(24));
+        page.addView(panel, new FrameLayout.LayoutParams(-2, -2));
+        ((FrameLayout.LayoutParams) panel.getLayoutParams()).setMargins(px(50), px(50), px(50), 0);
+        panel.setVisibility(View.GONE);
+        setContentView(page);
+        DiskSource.forget();
+        before = FrameRate.now(this);
+        File film = new File(item.path);
+        new Thread(() -> {
+            float found = FrameRate.inFile(film);
+            inFile = Mkv.tracks(film);
+            runOnUiThread(() -> {
+                if (isDestroyed() || isFinishing()) return;
+                rate = found;
+                FrameRate.match(this, found, what -> { tv = what; begin(view, film); });
+            });
+        }).start();
+    }
+
+    private int px(float size) { return Math.round(size * scale); }
+
+    private GradientDrawable round(int colour, int curve) { GradientDrawable d = new GradientDrawable(); d.setColor(colour); d.setCornerRadius(px(curve)); return d; }
+
+    private TextView text(int size, boolean bold) {
+        TextView view = new TextView(this);
+        view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size * scale);
+        view.setTextColor(Look.WHITE);
+        view.setTypeface(getResources().getFont(bold ? R.font.inter_semibold : R.font.inter));
+        return view;
+    }
+
+    /** The title, a bar and the times, along the bottom. */
+    private void controls(FrameLayout page) {
+        controls = new FrameLayout(this);
+        controls.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[] {0xE0000000, 0x80000000, 0x00000000}));
+        page.addView(controls, new FrameLayout.LayoutParams(-1, px(360), Gravity.BOTTOM));
+        name = text(42, true);
+        line = text(28, false);
+        times = text(26, false);
+        line.setTextColor(Look.GREY);
+        times.setTextColor(Look.GREY);
+        bar = new View(this);
+        done = new View(this);
+        bar.setBackground(round(0x50FFFFFF, 4));
+        done.setBackground(round(0xFFE0263F, 4));
+        View[] parts = {name, line, bar, done, times};
+        int[][] at = {{120, -2}, {182, -2}, {252, 7}, {252, 7}, {278, -2}};
+        for (int n = 0; n < parts.length; n++) {
+            FrameLayout.LayoutParams spot = new FrameLayout.LayoutParams(n == 3 ? 0 : px(1780), at[n][1] < 0 ? -2 : px(at[n][1]));
+            spot.leftMargin = px(70);
+            spot.topMargin = px(at[n][0]);
+            controls.addView(parts[n], spot);
+        }
+        name.setText(item.title);
+        line.setText(item.heading);
+        controls.setVisibility(View.GONE);
+    }
+
+    private void begin(PlayerView view, File film) {
+        if (stopped) return;
+        DefaultRenderersFactory renderers = new DefaultRenderersFactory(this)
+                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON).setEnableDecoderFallback(true);
+        player = new ExoPlayer.Builder(this, renderers).setMediaSourceFactory(new DefaultMediaSourceFactory(DiskSource::new)).setAudioAttributes(Sound.FILM, true).build();
+        player.addAnalyticsListener(this);
+        subs = new Subs(player, inFile);
+        view.setPlayer(player);
+        view.getSubtitleView().setStyle(new CaptionStyleCompat(0xFFE8E8E8, Color.TRANSPARENT, Color.TRANSPARENT, CaptionStyleCompat.EDGE_TYPE_OUTLINE, Color.BLACK, getResources().getFont(R.font.inter)));
+        view.getSubtitleView().setFractionalTextSize(0.05f);
+        player.setMediaItem(MediaItem.fromUri(Uri.fromFile(film)), getIntent().getLongExtra("start", 0));
+        player.setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF);
+        if (rate == 0) player.setVideoFrameMetadataListener((time, release, format, media) -> measure(time));
+        player.prepare();
+        player.play();
+        savedAt = SystemClock.elapsedRealtime();
+        later.post(tick);
+    }
+
+    /** Works out the frame rate from the times of 120 frames in a row. Called on the player's own thread. */
+    private void measure(long time) {
+        if (measured) return;
+        if (frames > 1 && Math.abs(time - lastFrame) > 3 * (lastFrame - firstFrame) / (frames - 1) / 2 || time <= lastFrame) frames = 0;
+        if (frames == 0) firstFrame = time;
+        lastFrame = time;
+        if (++frames < 120) return;
+        measured = true;
+        float found = FrameRate.usual(1e6 * (frames - 1) / (lastFrame - firstFrame));
+        later.post(() -> {
+            if (player == null) return;
+            rate = found;
+            if (found == 0) { tv = "no steady frame rate"; return; }
+            boolean going = player.getPlayWhenReady();
+            player.pause();
+            FrameRate.match(this, found, what -> { tv = what; if (player != null && going) player.play(); });
+        });
+    }
+
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            if (player == null) return;
+            subs.tick();
+            if (controls.getVisibility() == View.VISIBLE) draw();
+            if (technical) panel.setText(report());
+            if (player.isPlaying() && SystemClock.elapsedRealtime() - savedAt > 30000) save(false);
+            later.postDelayed(this, 500);
+        }
+    };
+
+    private void draw() {
+        long at = player.getCurrentPosition(), end = player.getDuration();
+        if (end == C.TIME_UNSET || end <= 0) return;
+        done.getLayoutParams().width = Math.round(px(1780) * Math.min(1f, (float) at / end));
+        done.requestLayout();
+        String finish = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, Locale.UK).format(new java.util.Date(System.currentTimeMillis() + end - at));
+        times.setText(clock(at) + " of " + clock(end) + "   \u2022   ends at " + finish);
+    }
+
+    private final Runnable hideControls = () -> { if (player != null && player.getPlayWhenReady()) controls.setVisibility(View.GONE); };
+    private final Runnable hideHint = () -> hint.setVisibility(View.GONE);
+
+    private void glance() {
+        controls.setVisibility(View.VISIBLE);
+        draw();
+        later.removeCallbacks(hideControls);
+        later.postDelayed(hideControls, 3000);
+    }
+
+    private void say(String what, int time) {
+        hint.setText(what);
+        hint.setVisibility(View.VISIBLE);
+        later.removeCallbacks(hideHint);
+        later.postDelayed(hideHint, time);
+    }
+
+    static String clock(long ms) {
+        long s = Math.max(0, ms) / 1000;
+        return s >= 3600 ? String.format(Locale.UK, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String.format(Locale.UK, "%d:%02d", s / 60, s % 60);
+    }
+
+    // ---- the remote
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (player == null) return super.dispatchKeyEvent(event);
+        boolean press = event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0;
+        switch (event.getKeyCode()) {
+            case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER:
+                if (event.getAction() == KeyEvent.ACTION_DOWN && event.isLongPress()) { held = true; options(); }
+                else if (press) held = false;
+                else if (event.getAction() == KeyEvent.ACTION_UP && !held) pause();
+                return true;
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: case KeyEvent.KEYCODE_MEDIA_PLAY: case KeyEvent.KEYCODE_MEDIA_PAUSE: if (press) pause(); return true;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: if (press) click(1); return true;
+            case KeyEvent.KEYCODE_DPAD_LEFT: if (press) click(-1); return true;
+            case KeyEvent.KEYCODE_DPAD_UP: if (press) { say("+10 minutes", 1200); skip(600); } return true;
+            case KeyEvent.KEYCODE_DPAD_DOWN: if (press) { say("\u221210 minutes", 1200); skip(-600); } return true;
+            case KeyEvent.KEYCODE_MEDIA_REWIND: if (press) { String what = subs.missedWords(); if (!what.isEmpty()) say(what, 2500); } return true;
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD: if (press) { subs.next(); say(subs.now(), 2000); } return true;
+            case KeyEvent.KEYCODE_MEDIA_STOP: if (press) finish(); return true;
+            default: return super.dispatchKeyEvent(event);
+        }
+    }
+
+    private boolean held;
+
+    private void pause() {
+        if (player.getPlayWhenReady()) player.pause(); else player.play();
+        glance();
+    }
+
+    private final Runnable jump = () -> { int by = way * STEPS[Math.min(clicks, STEPS.length) - 1]; clicks = 0; skip(by); };
+
+    /** One click of Left or Right is 10 seconds, two are 30, three a minute, four 5 minutes. */
+    private void click(int direction) {
+        if (direction != way) clicks = 0;
+        way = direction;
+        clicks++;
+        int step = STEPS[Math.min(clicks, STEPS.length) - 1];
+        say((way > 0 ? "+" : "\u2212") + (step < 60 ? step + " seconds" : Library.count(step / 60, "minute")), 1200);
+        later.removeCallbacks(jump);
+        later.postDelayed(jump, 600);
+    }
+
+    private void skip(int seconds) {
+        if (player == null) return;
+        long end = player.getDuration(), to = player.getCurrentPosition() + seconds * 1000L;
+        if (end != C.TIME_UNSET && to >= end) { save(true); finish(); return; }  // past the end closes it
+        player.seekTo(Math.max(0, to));
+        glance();
+    }
+
+    private void options() {
+        String[] names = {"Next sound track", "Next subtitles", technical ? "Hide technical details" : "Technical details"};
+        new AlertDialog.Builder(this).setItems(names, (d, n) -> {
+            if (player == null) return;
+            if (n == 0) nextSound();
+            if (n == 1) { subs.next(); say(subs.now(), 2000); }
+            if (n == 2) { technical = !technical; panel.setVisibility(technical ? View.VISIBLE : View.GONE); if (technical) panel.setText(report()); }
+        }).show();
+    }
+
+    private void nextSound() {
+        List<Tracks.Group> groups = new ArrayList<>();
+        int now = -1;
+        for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
+            if (group.getType() != C.TRACK_TYPE_AUDIO) continue;
+            if (group.isSelected()) now = groups.size();
+            groups.add(group);
+        }
+        if (groups.size() < 2) { say("Only one sound track", 2000); return; }
+        Format next = groups.get((now + 1) % groups.size()).getTrackFormat(0);
+        output = null;
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                .setOverrideForType(new TrackSelectionOverride(groups.get((now + 1) % groups.size()).getMediaTrackGroup(), 0)).build());
+        say((next.label == null ? "" : next.label + ", ") + Sound.inFile(next), 2500);
+    }
+
+    // ---- what the player reports
+
+    private String report() {
+        return new File(item.path).getName()
+                + "\n\nSound in the file:   " + (audio == null ? "..." : Sound.inFile(audio))
+                + "\nSent out as:   " + (output == null ? "..." : Sound.sent(output.encoding) + (Sound.decoded(output.encoding) ? ", " + Sound.layout(Sound.channels(output.channelConfig)) + ", decoded by " + decoder : ", untouched"))
+                + "\nSound tracks:   " + voices + "\nSound gaps:   " + gaps
+                + "\n\nPicture:   " + (video == null ? "..." : video.width + " x " + video.height + (String.valueOf(video.sampleMimeType).contains("dolby-vision") ? ", Dolby Vision" : ""))
+                + "\nFrame rate:   " + (rate == 0 ? "not known" : String.format(Locale.UK, "%.3f", rate)) + "\nTV:   " + FrameRate.now(this) + ",  " + tv + "\nFrames dropped:   " + dropped
+                + subs.report() + (problem.isEmpty() ? "" : "\n\nPROBLEM:   " + problem);
+    }
+
+    @Override public void onTracksChanged(EventTime when, Tracks tracks) {
+        if (known || tracks.isEmpty()) return;
+        known = true;
+        later.post(() -> {
+            if (player == null) return;
+            String[] voice = Voices.choose(player, player.getCurrentTracks(), inFile);
+            voices = voice[1];
+            subs.begin(player.getCurrentTracks(), voice[0]);
+        });
+    }
+    @Override public void onPlaybackStateChanged(EventTime when, int state) { if (state == Player.STATE_ENDED) later.post(() -> { save(true); finish(); }); }
+    @Override public void onAudioInputFormatChanged(EventTime when, Format format, DecoderReuseEvaluation reuse) { audio = format; }
+    @Override public void onVideoInputFormatChanged(EventTime when, Format format, DecoderReuseEvaluation reuse) { video = format; }
+    @Override public void onAudioDecoderInitialized(EventTime when, String what, long at, long took) { decoder = what; }
+    @Override public void onAudioTrackInitialized(EventTime when, AudioSink.AudioTrackConfig config) { output = config; }
+    @Override public void onAudioUnderrun(EventTime when, int size, long ms, long since) { gaps++; }
+    @Override public void onDroppedVideoFrames(EventTime when, int count, long ms) { dropped += count; }
+    @Override public void onRenderedFirstFrame(EventTime when, Object where, long ms) { Log.i("FilmTV", "picture after " + (SystemClock.elapsedRealtime() - DiskSource.began) + " ms"); }
+    @Override public void onAudioSinkError(EventTime when, Exception error) { problem = "sound: " + error.getMessage(); }
+    @Override public void onPlayerError(EventTime when, PlaybackException error) {
+        problem = error.getErrorCodeName() + (error.getCause() == null ? "" : ", " + error.getCause().getMessage());
+        Log.e("FilmTV", problem, error);
+        technical = true;
+        panel.setVisibility(View.VISIBLE);
+        panel.setText(report());
+    }
+
+    private void save(boolean ended) {
+        savedAt = SystemClock.elapsedRealtime();
+        if (player == null || saved || player.getDuration() == C.TIME_UNSET) return;
+        double total = player.getDuration() / 1000.0;
+        if (Library.get().history.played(item, ended ? total : player.getCurrentPosition() / 1000.0, total, ended) && ended) saved = true;
+    }
+
+    @Override protected void onStop() {
+        super.onStop();
+        stopped = true;
+        later.removeCallbacksAndMessages(null);
+        if (player != null) { save(false); player.release(); player = null; }
+        finish();
+    }
+}
