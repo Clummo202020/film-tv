@@ -58,7 +58,7 @@ public class MainActivity extends Activity {
         int edge = Math.round(32 * getResources().getDisplayMetrics().density);
         page.setPadding(edge, edge / 2, edge, 0);
         TextView title = new TextView(this);
-        title.setText("Sound Test 0.1");
+        title.setText("Sound Test 0.2");
         title.setTextSize(26);
         title.setTextColor(Color.WHITE);
         where = new TextView(this);

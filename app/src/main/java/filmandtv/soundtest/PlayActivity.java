@@ -27,6 +27,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.analytics.AnalyticsListener;
 import androidx.media3.exoplayer.audio.AudioSink;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.PlayerView;
 import java.io.File;
 import java.util.ArrayList;
@@ -45,6 +46,14 @@ public class PlayActivity extends Activity implements AnalyticsListener, Player.
     private AudioSink.AudioTrackConfig output;
     private String decoder = "", problem = "";
     private int dropped, gaps;
+    private final StringBuilder stages = new StringBuilder();
+    private boolean known, seen;
+
+    private void stage(String what) {
+        float after = (android.os.SystemClock.elapsedRealtime() - DiskSource.began) / 1000f;
+        stages.append(stages.length() == 0 ? "" : ",  ").append(what).append(String.format(Locale.UK, " %.1fs", after));
+        note(what + " after " + after);
+    }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -54,7 +63,7 @@ public class PlayActivity extends Activity implements AnalyticsListener, Player.
         view = new PlayerView(this);
         view.setUseController(false);  // the keys are handled here
         panel = new TextView(this);
-        panel.setTextSize(17);
+        panel.setTextSize(15);
         panel.setTextColor(Color.WHITE);
         panel.setBackgroundColor(0xCC101018);
         int edge = Math.round(18 * getResources().getDisplayMetrics().density);
@@ -68,7 +77,8 @@ public class PlayActivity extends Activity implements AnalyticsListener, Player.
         // The sound goes to the sound system untouched where it can take it. FFmpeg decodes whatever is left.
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(this)
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON).setEnableDecoderFallback(true);
-        player = new ExoPlayer.Builder(this, renderers).setAudioAttributes(Sound.FILM, true).build();
+        DiskSource.forget();
+        player = new ExoPlayer.Builder(this, renderers).setMediaSourceFactory(new DefaultMediaSourceFactory(DiskSource::new)).setAudioAttributes(Sound.FILM, true).build();
         player.addAnalyticsListener(this);
         view.setPlayer(player);
         player.setMediaItem(MediaItem.fromUri(Uri.fromFile(new File(getIntent().getStringExtra("path")))));
@@ -124,6 +134,8 @@ public class PlayActivity extends Activity implements AnalyticsListener, Player.
                     + (video.sampleMimeType != null && video.sampleMimeType.contains("dolby-vision") ? ", Dolby Vision" : ""))
                 + "\nFrames dropped:   " + dropped
                 + "\n" + clock(player.getCurrentPosition()) + " of " + clock(player.getDuration()) + (player.isPlaying() ? "" : "   (" + (player.getPlaybackState() == Player.STATE_BUFFERING ? "loading" : "paused") + ")")
+                + "\n\nTimings:   " + (stages.length() == 0 ? String.format(Locale.UK, "waiting, %.0fs so far", (android.os.SystemClock.elapsedRealtime() - DiskSource.began) / 1000f) : stages)
+                + "\nVisits to the drive:" + DiskSource.report()
                 + (problem.isEmpty() ? "" : "\n\nPROBLEM: " + problem)
                 + "\n\nSelect: pause    Left / Right: 10 seconds    Up: 10 minutes on    Down: next sound track    Menu or Play: hide this";
         panel.setText(text);
@@ -180,10 +192,13 @@ public class PlayActivity extends Activity implements AnalyticsListener, Player.
     }
 
     // ---- what the player reports
+    @Override public void onTracksChanged(EventTime when, Tracks tracks) { if (!known && !tracks.isEmpty()) { known = true; stage("file understood"); } }
+    @Override public void onRenderedFirstFrame(EventTime when, Object where, long ms) { if (!seen) { seen = true; stage("picture"); } }
     @Override public void onAudioInputFormatChanged(EventTime when, Format format, DecoderReuseEvaluation reuse) { audio = format; note("in the file " + Sound.inFile(format)); }
     @Override public void onVideoInputFormatChanged(EventTime when, Format format, DecoderReuseEvaluation reuse) { video = format; }
     @Override public void onAudioDecoderInitialized(EventTime when, String name, long at, long took) { decoder = name; note("decoder " + name); }
     @Override public void onAudioTrackInitialized(EventTime when, AudioSink.AudioTrackConfig config) {
+        if (output == null) stage("sound");
         output = config;
         note("sent out as " + Sound.sent(config.encoding) + " " + Sound.channels(config.channelConfig) + " channels " + config.sampleRate);
     }
