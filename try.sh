@@ -19,5 +19,6 @@ key MEDIA_REWIND 1; key MEDIA_REWIND 1; shot 1d; sleep 20; shot 1e; key MEDIA_RE
 play Film.B.Unmarked.DD5.1.mkv; sleep 6; shot 2; key MEDIA_FAST_FORWARD 2; shot 2b; key BACK 3
 play Film.C.Foreign.DD5.1.mkv; sleep 6; shot 3; key BACK 3
 play Film.D.None.DD5.1.mkv; sleep 6; key MEDIA_REWIND 1; shot 4; key BACK 3
+play Film.E.Described.DD5.1.mkv; sleep 6; shot 5; key BACK 3
 } 2>&1 | tee shots/steps.txt
 timeout 30 adb logcat -d -s SoundTest AndroidRuntime > shots/log.txt

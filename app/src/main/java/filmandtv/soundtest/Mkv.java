@@ -16,7 +16,7 @@ final class Mkv {
 
     static final class Sub {
         long number, uid, lines;
-        boolean forced, deaf;
+        boolean forced, deaf, described, commentary, text;
         String language = "eng", name = "", codec = "";
         boolean english() { return language.toLowerCase(Locale.UK).startsWith("en"); }
     }
@@ -25,6 +25,13 @@ final class Mkv {
 
     /** The subtitles in the file, in order. Empty for any other kind of file. */
     static List<Sub> subtitles(File film) {
+        List<Sub> found = tracks(film);
+        found.removeIf(track -> !track.text);
+        return found;
+    }
+
+    /** The sound tracks and subtitles in the file. */
+    static List<Sub> tracks(File film) {
         List<Sub> found = new ArrayList<>();
         if (!film.getName().toLowerCase(Locale.UK).endsWith(".mkv")) return found;
         try (RandomAccessFile file = new RandomAccessFile(film, "r")) {
@@ -63,11 +70,14 @@ final class Mkv {
                     if (field == 0x73C5) sub.uid = whole(d, a, b);
                     if (field == 0x55AA) sub.forced = whole(d, a, b) != 0;
                     if (field == 0x55AB) sub.deaf = whole(d, a, b) != 0;
+                    if (field == 0x55AC) sub.described = whole(d, a, b) != 0;
+                    if (field == 0x55AF) sub.commentary = whole(d, a, b) != 0;
                     if (field == 0x86) sub.codec = text(d, a, b);
                     if (field == 0x536E) sub.name = text(d, a, b);
                     if (field == 0x22B59C) sub.language = text(d, a, b);
                 });
-                if (kind[0] != 0x11) return;
+                if (kind[0] != 0x11 && kind[0] != 2) return;
+                sub.text = kind[0] == 0x11;
                 Long count = lines.get(sub.uid);
                 sub.lines = count == null ? 0 : sub.codec.contains("PGS") ? count / 2 : count;  // pictures count when they come and when they go
                 found.add(sub);

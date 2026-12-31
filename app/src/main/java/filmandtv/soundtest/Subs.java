@@ -32,13 +32,13 @@ final class Subs {
     }
 
     private final ExoPlayer player;
-    private final List<Mkv.Sub> inFile;
+    private final List<Mkv.Sub> inFile = new ArrayList<>();
     private final List<Track> tracks = new ArrayList<>();
     private int shown = -1, before = -1;
     private String mode = "", why = "";
     private long until;
 
-    Subs(ExoPlayer player, List<Mkv.Sub> inFile) { this.player = player; this.inFile = inFile; show(-1); }
+    Subs(ExoPlayer player, List<Mkv.Sub> inFile) { this.player = player; for (Mkv.Sub sub : inFile) if (sub.text) this.inFile.add(sub); show(-1); }
 
     static boolean named(String name, String[] words) {
         for (String word : words) if (name.toLowerCase(Locale.UK).contains(word)) return true;
@@ -46,11 +46,9 @@ final class Subs {
     }
 
     /** Called once the tracks are known. */
-    void begin(Tracks found) {
+    void begin(Tracks found, String speech) {
         boolean[] partial = Mkv.partial(inFile, player.getDuration() == C.TIME_UNSET ? 0 : player.getDuration() / 60000.0);
-        String speech = "";
         for (Tracks.Group group : found.getGroups()) {
-            if (group.getType() == C.TRACK_TYPE_AUDIO && group.isSelected() && group.getTrackFormat(0).language != null) speech = group.getTrackFormat(0).language;
             if (group.getType() != C.TRACK_TYPE_TEXT) continue;
             Format format = group.getTrackFormat(0);
             Track track = new Track();

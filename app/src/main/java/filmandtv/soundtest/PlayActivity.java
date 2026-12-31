@@ -51,6 +51,7 @@ public class PlayActivity extends Activity implements AnalyticsListener, Player.
     private boolean known, seen, matching, stopped;
     private volatile List<Mkv.Sub> inFile = new ArrayList<>();
     private Subs subs;
+    private String voices = "";
     private float rate;
     private String source = "", tv = "", before = "";
     private volatile boolean measured;
@@ -89,7 +90,7 @@ public class PlayActivity extends Activity implements AnalyticsListener, Player.
         before = FrameRate.now(this);
         new Thread(() -> {
             float found = FrameRate.inFile(film);
-            inFile = Mkv.subtitles(film);
+            inFile = Mkv.tracks(film);
             runOnUiThread(() -> {
                 if (isDestroyed() || isFinishing()) return;
                 rate = found;
@@ -180,6 +181,7 @@ public class PlayActivity extends Activity implements AnalyticsListener, Player.
                 + "\nIn the file:   " + (audio == null ? "none found yet" : Sound.inFile(audio))
                 + "\nSent out as:   " + way
                 + (decoder.isEmpty() || output == null || !Sound.decoded(output.encoding) ? "" : "\nDecoder:   " + decoder)
+                + "\nSound tracks:   " + voices
                 + "\nSound gaps:   " + gaps
                 + "\n\nPicture:   " + (video == null ? "..." : video.width + " x " + video.height
                     + (video.colorInfo != null && C.COLOR_TRANSFER_ST2084 == video.colorInfo.colorTransfer ? ", HDR" : "")
@@ -248,6 +250,8 @@ public class PlayActivity extends Activity implements AnalyticsListener, Player.
         }
         if (groups.size() < 2) { Toast.makeText(this, "This file has only one sound track", Toast.LENGTH_SHORT).show(); return; }
         Tracks.Group next = groups.get((now + 1) % groups.size());
+        voices = voices.replaceAll("Chose \\d+", "") + "Now " + ((now + 1) % groups.size() + 1);
+        voices = voices.replaceAll("Now \\d+(?=Now)", "");
         output = null;
         decoder = "";
         player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
@@ -256,7 +260,7 @@ public class PlayActivity extends Activity implements AnalyticsListener, Player.
     }
 
     // ---- what the player reports
-    @Override public void onTracksChanged(EventTime when, Tracks tracks) { if (!known && !tracks.isEmpty()) { known = true; stage("file understood"); later.post(() -> { if (player != null) { subs.begin(player.getCurrentTracks()); note(subs.report().trim()); } }); } }
+    @Override public void onTracksChanged(EventTime when, Tracks tracks) { if (!known && !tracks.isEmpty()) { known = true; stage("file understood"); later.post(() -> { if (player != null) { String[] voice = Voices.choose(player, player.getCurrentTracks(), inFile); voices = voice[1]; note("sound tracks: " + voices); subs.begin(player.getCurrentTracks(), voice[0]); note(subs.report().trim()); } }); } }
     @Override public void onRenderedFirstFrame(EventTime when, Object where, long ms) { if (!seen) { seen = true; stage("picture"); } }
     @Override public void onAudioInputFormatChanged(EventTime when, Format format, DecoderReuseEvaluation reuse) { audio = format; note("in the file " + Sound.inFile(format)); }
     @Override public void onVideoInputFormatChanged(EventTime when, Format format, DecoderReuseEvaluation reuse) { video = format; }
