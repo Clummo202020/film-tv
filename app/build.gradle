@@ -8,8 +8,8 @@ android {
         applicationId "filmandtv.soundtest"
         minSdk 26
         targetSdk 29   // can then read the USB drive by path, as Kodi does
-        versionCode 2
-        versionName "0.2"
+        versionCode 3
+        versionName "0.3"
     }
     signingConfigs { debug { storeFile file(System.getProperty("user.home") + "/soundtest.keystore"); storePassword "android"; keyAlias "test"; keyPassword "android" } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

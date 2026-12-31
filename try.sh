@@ -12,11 +12,11 @@ for n in 1 2 3; do timeout 90 adb install --no-streaming -r -g soundtest.apk && 
 a logcat -c
 a shell am start -n filmandtv.soundtest/.MainActivity; sleep 12
 shot 0
-for n in 1 2 3 4; do
+for n in 1 2 3 4 5 6; do
   key DPAD_CENTER 10; shot $n
   key DPAD_RIGHT 2; key DPAD_CENTER 1; key DPAD_DOWN 1; shot ${n}b
   key BACK 3; key DPAD_DOWN 1
 done
-shot 5; key DPAD_CENTER 3; shot 6
+shot 7
 } 2>&1 | tee shots/steps.txt
 timeout 30 adb logcat -d -s SoundTest AndroidRuntime ActivityTaskManager > shots/log.txt

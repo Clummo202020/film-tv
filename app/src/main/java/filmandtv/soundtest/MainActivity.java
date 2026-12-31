@@ -58,7 +58,7 @@ public class MainActivity extends Activity {
         int edge = Math.round(32 * getResources().getDisplayMetrics().density);
         page.setPadding(edge, edge / 2, edge, 0);
         TextView title = new TextView(this);
-        title.setText("Sound Test 0.2");
+        title.setText("Sound Test 0.3");
         title.setTextSize(26);
         title.setTextColor(Color.WHITE);
         where = new TextView(this);
@@ -135,6 +135,7 @@ public class MainActivity extends Activity {
         if (place == null) {
             where.setText("Your sound system says it takes: " + Sound.accepted(this)
                     + "\n" + (looking ? "Looking for files to try..." : "Files to try, going by their names. Or browse the folders at the end."));
+            rows.add(new Row("Frame rate matching is " + (matching() ? "ON" : "OFF") + ".   Select to turn it " + (matching() ? "off" : "on"), null));
             synchronized (suggested) {
                 for (String format : formats.keySet()) {
                     for (File file : suggested.getOrDefault(format, new ArrayList<>())) rows.add(new Row(format + ":   " + file.getName(), file));
@@ -156,11 +157,18 @@ public class MainActivity extends Activity {
             }
             if (rows.isEmpty()) where.setText(place.getPath() + "\nNo videos or folders here. Press Back.");
         }
-        list.setSelection(0);
+        list.setSelection(folder == null && rows.getCount() > 1 ? 1 : 0);
         list.requestFocus();
     }
 
+    private boolean matching() { return getSharedPreferences("settings", MODE_PRIVATE).getBoolean("matching", true); }
+
     private void open(Row row) {
+        if (row.file == null) {
+            getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("matching", !matching()).apply();
+            show(null);
+            return;
+        }
         if (row.file.isDirectory()) show(row.file);
         else startActivity(new Intent(this, PlayActivity.class).putExtra("path", row.file.getPath()));
     }

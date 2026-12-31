@@ -47,7 +47,12 @@ public class PlayActivity extends Activity implements AnalyticsListener, Player.
     private String decoder = "", problem = "";
     private int dropped, gaps;
     private final StringBuilder stages = new StringBuilder();
-    private boolean known, seen;
+    private boolean known, seen, matching, stopped;
+    private float rate;
+    private String source = "", tv = "", before = "";
+    private volatile boolean measured;
+    private int frames;
+    private long firstFrame, lastFrame = Long.MIN_VALUE;
 
     private void stage(String what) {
         float after = (android.os.SystemClock.elapsedRealtime() - DiskSource.began) / 1000f;
@@ -74,18 +79,59 @@ public class PlayActivity extends Activity implements AnalyticsListener, Player.
         page.addView(panel, corner);
         setContentView(page);
 
+        DiskSource.forget();
+        panel.setText("Getting ready...");
+        File film = new File(getIntent().getStringExtra("path"));
+        matching = getSharedPreferences("settings", MODE_PRIVATE).getBoolean("matching", true);
+        before = FrameRate.now(this);
+        new Thread(() -> {
+            float found = FrameRate.inFile(film);
+            runOnUiThread(() -> {
+                if (isDestroyed() || isFinishing()) return;
+                rate = found;
+                if (found > 0) source = "in the file";
+                if (!matching) { tv = "matching is off"; begin(film); }
+                else FrameRate.match(this, found, what -> { tv = what; stage("TV ready"); begin(film); });
+            });
+        }).start();
+    }
+
+    private void begin(File film) {
+        if (stopped) return;
         // The sound goes to the sound system untouched where it can take it. FFmpeg decodes whatever is left.
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(this)
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON).setEnableDecoderFallback(true);
-        DiskSource.forget();
         player = new ExoPlayer.Builder(this, renderers).setMediaSourceFactory(new DefaultMediaSourceFactory(DiskSource::new)).setAudioAttributes(Sound.FILM, true).build();
         player.addAnalyticsListener(this);
         view.setPlayer(player);
-        player.setMediaItem(MediaItem.fromUri(Uri.fromFile(new File(getIntent().getStringExtra("path")))));
+        player.setMediaItem(MediaItem.fromUri(Uri.fromFile(film)));
+        player.setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF);
+        if (rate == 0) player.setVideoFrameMetadataListener((time, release, format, media) -> measure(time));
         player.prepare();
         player.play();
         pin(true);
         later.postDelayed(tick, 500);
+    }
+
+    /** Works the rate out from the times of 120 frames in a row. Called on the player's own thread. */
+    private void measure(long time) {
+        if (measured) return;
+        if (frames > 1 && Math.abs(time - lastFrame) > 3 * (lastFrame - firstFrame) / (frames - 1) / 2 || time <= lastFrame) frames = 0;
+        if (frames == 0) firstFrame = time;
+        lastFrame = time;
+        if (++frames < 120) return;
+        measured = true;
+        float found = FrameRate.usual(1e6 * (frames - 1) / (lastFrame - firstFrame));
+        later.post(() -> {
+            if (player == null) return;
+            rate = found;
+            source = "measured";
+            note("frame rate measured " + found);
+            if (!matching || found == 0) { if (found == 0) tv = "no steady frame rate"; return; }
+            boolean going = player.getPlayWhenReady();
+            player.pause();
+            FrameRate.match(this, found, what -> { tv = what; if (player != null && going) player.play(); });
+        });
     }
 
     private final Runnable tick = new Runnable() {
@@ -129,9 +175,10 @@ public class PlayActivity extends Activity implements AnalyticsListener, Player.
                 + (decoder.isEmpty() || output == null || !Sound.decoded(output.encoding) ? "" : "\nDecoder:   " + decoder)
                 + "\nSound gaps:   " + gaps
                 + "\n\nPicture:   " + (video == null ? "..." : video.width + " x " + video.height
-                    + (video.frameRate > 0 ? String.format(Locale.UK, ", %.3f fps", video.frameRate) : "")
                     + (video.colorInfo != null && C.COLOR_TRANSFER_ST2084 == video.colorInfo.colorTransfer ? ", HDR" : "")
                     + (video.sampleMimeType != null && video.sampleMimeType.contains("dolby-vision") ? ", Dolby Vision" : ""))
+                + "\nFrame rate:   " + (rate == 0 ? measured ? "not steady" : "measuring..." : String.format(Locale.UK, "%.3f a second, %s", rate, source))
+                + "\nTV:   " + FrameRate.now(this) + ",  " + tv + (before.equals(FrameRate.now(this)) ? "" : "   (was " + before.replaceAll(".* at ", "") + ")")
                 + "\nFrames dropped:   " + dropped
                 + "\n" + clock(player.getCurrentPosition()) + " of " + clock(player.getDuration()) + (player.isPlaying() ? "" : "   (" + (player.getPlaybackState() == Player.STATE_BUFFERING ? "loading" : "paused") + ")")
                 + "\n\nTimings:   " + (stages.length() == 0 ? String.format(Locale.UK, "waiting, %.0fs so far", (android.os.SystemClock.elapsedRealtime() - DiskSource.began) / 1000f) : stages)
@@ -216,6 +263,7 @@ public class PlayActivity extends Activity implements AnalyticsListener, Player.
 
     @Override protected void onStop() {
         super.onStop();
+        stopped = true;
         later.removeCallbacksAndMessages(null);
         if (player != null) { player.release(); player = null; }
         finish();
