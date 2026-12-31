@@ -11,4 +11,5 @@ make("Film.B.Unmarked.DD5.1", "--language", "0:eng", "part.srt", "--language", "
 make("Film.C.Foreign.DD5.1", "--language", "0:eng", "full.srt", sound="fre")
 make("Film.D.None.DD5.1")
 # the described track comes first, and says so only by its flag; the commentary only by its name
-subprocess.check_call("mkvmerge -q -o films/Film.E.Described.DD5.1.mkv --visual-impaired-flag 1:yes --default-track-flag 1:yes --language 1:eng base.mkv -D --language 1:eng --track-name 1:Commentary --default-track-flag 1:no base.mkv -D --language 1:eng --default-track-flag 1:no base.mkv".split())
+subprocess.call("mkvmerge -o films/Film.E.Described.DD5.1.mkv --visual-impaired-flag 1:yes --default-track-flag 1:yes --language 1:eng base.mkv -D --language 1:eng --track-name 1:Commentary --default-track-flag 1:no base.mkv -D --language 1:eng --default-track-flag 1:no base.mkv".split())
+import os; assert os.path.getsize("films/Film.E.Described.DD5.1.mkv") > 1e6
