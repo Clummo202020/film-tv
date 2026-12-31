@@ -18,7 +18,7 @@
         </assets>
     </extension>
 </addon>
-<addon id="plugin.video.filmandtv" name="Film &amp; TV" version="2.7.0" provider-name="Film &amp; TV">
+<addon id="plugin.video.filmandtv" name="Film &amp; TV" version="2.8.0" provider-name="Film &amp; TV">
     <requires>
         <import addon="xbmc.python" version="3.0.1"/>
     </requires>
@@ -60,7 +60,7 @@
         <description lang="en_US">Helper for Nimbus Custom. Based on Nimbus Helper 0.0.52 by Ivar Brandt.</description>
     </extension>
 </addon>
-<addon id="skin.nimbus.custom" version="1.4.0" name="Nimbus Custom"
+<addon id="skin.nimbus.custom" version="1.4.1" name="Nimbus Custom"
 	provider-name="Ivar Brandt, modified by Clummo202020">
 	<requires>
 		<import addon="xbmc.gui" version="5.17.0" />
