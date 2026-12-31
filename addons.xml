@@ -38,7 +38,7 @@
         </assets>
     </extension>
 </addon>
-<addon id="script.nimbus.custom" name="Nimbus Custom Helper" version="1.1.0" provider-name="Ivar Brandt, modified by Clummo202020">
+<addon id="script.nimbus.custom" name="Nimbus Custom Helper" version="1.1.1" provider-name="Ivar Brandt, modified by Clummo202020">
     <requires>
         <import addon="xbmc.python" version="3.0.0"/>
         <import addon="script.module.requests" version="2.19.1"/>
