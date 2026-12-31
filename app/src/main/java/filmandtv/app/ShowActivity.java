@@ -30,6 +30,9 @@ public class ShowActivity extends Activity {
         super.onCreate(state);
         if (Library.get() == null) { finish(); return; }
         look = new Look(this);
+        View dark = new View(this);
+        dark.setBackground(new GradientDrawable(GradientDrawable.Orientation.RIGHT_LEFT, new int[] {0xE6000000, 0xD0000000, 0x00000000}));
+        look.place(dark, 820, 0, 1100, 1080);
         heading = look.text(30, Look.WHITE, R.font.inter_bold);
         look.place(heading, 1130, 120, 740, 44);
         adapter = new ArrayAdapter<Item>(this, 0) {
