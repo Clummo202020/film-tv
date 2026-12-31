@@ -2,7 +2,7 @@ mkdir -p shots
 a() { timeout 60 adb "$@" || echo "FAILED: adb $*"; }
 shot() { timeout 30 adb exec-out screencap -p > shots/$1.png; }
 key() { a shell input keyevent "$1"; sleep "$2"; }
-play() { a shell am start -n filmandtv.soundtest/.MainActivity --es path "/sdcard/Movies/$1"; }
+play() { a shell am force-stop filmandtv.soundtest; sleep 2; a shell am start -n filmandtv.soundtest/.MainActivity --es path "/sdcard/Movies/$1"; }
 {
 sleep 25
 a shell settings put global verifier_verify_adb_installs 0
