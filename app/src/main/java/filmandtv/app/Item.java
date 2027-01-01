@@ -8,6 +8,7 @@ final class Item {
     String title = "", heading = "", details = "", plot = "", logo = "", fanart = "", poster = "";
     String spare = "";  // a background to use if that one will not load
     String path;  // null for a show
+    String imdb = "";
     String id = "", root;  // the show, or the film
     String action = "";  // for the last row: what it opens
     String show = "";  // empty for a film

@@ -38,7 +38,7 @@ final class Library {
     private static final class File1 { JSONObject entry; String id; int season; List<Long> episodes = new ArrayList<>(); }
 
     /** What a copy has for the settings and not for the library. */
-    private static final String[] KEYS = {"tmdb_key", "trakt_key", "youtube_key", "os_key", "os_user", "region", "concerts_list", "concerts_order", "channels_owner", "tmdb_base", "trakt_base", "fanart_base", "fanart_key"};
+    private static final String[] KEYS = {"tmdb_key", "trakt_key", "youtube_key", "os_key", "os_user", "region", "concerts_list", "concerts_order", "channels_owner", "tmdb_base", "trakt_base", "fanart_base", "skip_base", "fanart_key"};
     static final String MORE = "More";  // always the last row
     private static Library now;
     static Item playing;  // handed to the player
@@ -310,6 +310,7 @@ final class Library {
         item.fanart = picture(info.optString("fanart"), "w1280");
         item.poster = picture(info.optString("poster"), "w342");
         item.plot = info.optString("plot");
+        item.imdb = info.optString("imdb").matches("tt\\d+") ? info.optString("imdb") : "";
         item.rating = info.optDouble("rating", 0);
         item.root = entry.optString("root");
         if (item.fanart.isEmpty()) item.fanart = item.poster.isEmpty() ? "frame:" + entry.optString("path") : item.poster;

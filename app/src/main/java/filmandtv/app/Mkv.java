@@ -34,31 +34,10 @@ final class Mkv {
     static List<Sub> tracks(File film) {
         List<Sub> found = new ArrayList<>();
         if (!film.getName().toLowerCase(Locale.UK).endsWith(".mkv")) return found;
-        try (RandomAccessFile file = new RandomAccessFile(film, "r")) {
-            long[] head = new long[3];
-            element(file, 0, head);
-            if (head[0] != 0x1A45DFA3L) return found;
-            element(file, head[2] + head[1], head);
-            if (head[0] != 0x18538067L) return found;
-            long base = head[2], at = base, end = file.length();
-            byte[] tracks = null, tags = null;
-            Map<Long, Long> places = new HashMap<>();
-            for (int n = 0; n < 40 && at < end - 16; n++) {
-                element(file, at, head);
-                if (head[0] == 0x1F43B675L || head[1] < 0) break;
-                if (head[1] <= LIMIT) {
-                    if (head[0] == 0x1654AE6BL) tracks = bytes(file, head);
-                    if (head[0] == 0x1254C367L) tags = bytes(file, head);
-                    if (head[0] == 0x114D9B74L) places.putAll(places(bytes(file, head), base));
-                }
-                at = head[2] + head[1];
-            }
+        try {
+            Map<Long, byte[]> parts = parts(film, 0x1654AE6BL, 0x1254C367L);
+            byte[] tracks = parts.get(0x1654AE6BL), tags = parts.get(0x1254C367L);
             if (tracks == null) return found;
-            Long there = places.get(0x1254C367L);
-            if (tags == null && there != null && there > base && there < end - 16) {  // often at the end of the file
-                element(file, there, head);
-                if (head[0] == 0x1254C367L && head[1] <= LIMIT && head[1] >= 0) tags = bytes(file, head);
-            }
             Map<Long, Long> lines = tags == null ? new HashMap<>() : lines(tags);
             children(tracks, 0, tracks.length, (id, data, from, to) -> {
                 if (id != 0xAE) return;
@@ -97,6 +76,61 @@ final class Mkv {
         for (int n = 0; n < found.length; n++) {
             Sub sub = subs.get(n);
             found[n] = sub.forced || Subs.named(sub.name, Subs.FORCED) || (allShort ? sub.lines > 0 : sub.lines > 0 && sub.lines < longest * 0.35);
+        }
+        return found;
+    }
+
+    /** The file's chapters, in order. */
+    static List<Skips.Mark> chapters(File film) {
+        List<Skips.Mark> found = new ArrayList<>();
+        if (!film.getName().toLowerCase(Locale.UK).endsWith(".mkv")) return found;
+        try {
+            byte[] all = parts(film, 0x1043A770L).get(0x1043A770L);
+            if (all == null) return found;
+            children(all, 0, all.length, (id, data, from, to) -> {
+                if (id != 0x45B9 || !found.isEmpty()) return;  // further editions are other ways to play the same file
+                children(data, from, to, (atom, d, a, b) -> {
+                    if (atom != 0xB6) return;
+                    double[] start = {-1};
+                    String[] name = {""};
+                    children(d, a, b, (field, e, q, r) -> {
+                        if (field == 0x91) start[0] = whole(e, q, r) / 1e9;
+                        if (field == 0x80) children(e, q, r, (part, f, x, y) -> { if (part == 0x85) name[0] = text(f, x, y); });
+                    });
+                    if (start[0] >= 0) found.add(new Skips.Mark(start[0], name[0]));
+                });
+            });
+        } catch (IOException | RuntimeException e) { found.clear(); }
+        found.sort(java.util.Comparator.comparingDouble(mark -> mark.start));
+        return found;
+    }
+
+    /** Some of the parts that come before the film itself, or that the file says are elsewhere. */
+    private static Map<Long, byte[]> parts(File film, long... wanted) throws IOException {
+        Map<Long, byte[]> found = new HashMap<>();
+        try (RandomAccessFile file = new RandomAccessFile(film, "r")) {
+            long[] head = new long[3];
+            element(file, 0, head);
+            if (head[0] != 0x1A45DFA3L) return found;
+            element(file, head[2] + head[1], head);
+            if (head[0] != 0x18538067L) return found;
+            long base = head[2], at = base, end = file.length();
+            Map<Long, Long> places = new HashMap<>();
+            for (int n = 0; n < 40 && at < end - 16; n++) {
+                element(file, at, head);
+                if (head[0] == 0x1F43B675L || head[1] < 0) break;
+                if (head[1] <= LIMIT) {
+                    for (long id : wanted) if (head[0] == id) found.put(id, bytes(file, head));
+                    if (head[0] == 0x114D9B74L) places.putAll(places(bytes(file, head), base));
+                }
+                at = head[2] + head[1];
+            }
+            for (long id : wanted) {
+                Long there = places.get(id);
+                if (found.containsKey(id) || there == null || there <= base || there >= end - 16) continue;  // often at the end of the file
+                element(file, there, head);
+                if (head[0] == id && head[1] <= LIMIT && head[1] >= 0) found.put(id, bytes(file, head));
+            }
         }
         return found;
     }

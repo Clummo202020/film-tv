@@ -98,6 +98,15 @@ public class PlayActivity extends Activity implements AnalyticsListener {
         page.addView(hint, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
         ((FrameLayout.LayoutParams) hint.getLayoutParams()).topMargin = px(80);
         hint.setVisibility(View.GONE);
+        offer = text(32, true);
+        GradientDrawable box = round(0xE0101014, 14);
+        box.setStroke(px(4), Look.RED);
+        offer.setBackground(box);
+        offer.setPadding(px(40), px(22), px(40), px(22));
+        FrameLayout.LayoutParams corner = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+        corner.setMargins(0, 0, px(70), px(270));
+        page.addView(offer, corner);
+        offer.setVisibility(View.GONE);
         panel = text(24, false);
         panel.setBackground(round(0xD0101014, 18));
         panel.setPadding(px(30), px(24), px(30), px(24));
@@ -203,6 +212,7 @@ public class PlayActivity extends Activity implements AnalyticsListener {
         @Override public void run() {
             if (player == null) return;
             subs.tick();
+            checkPlaces();
             if (controls.getVisibility() == View.VISIBLE) draw();
             if (technical) panel.setText(report());
             if (player.isPlaying() && SystemClock.elapsedRealtime() - savedAt > 30000) save(false);
@@ -250,8 +260,12 @@ public class PlayActivity extends Activity implements AnalyticsListener {
             case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER:
                 if (event.getAction() == KeyEvent.ACTION_DOWN && event.isLongPress()) { held = true; options(); }
                 else if (press) held = false;
-                else if (event.getAction() == KeyEvent.ACTION_UP && !held) pause();
+                else if (event.getAction() == KeyEvent.ACTION_UP && !held) { if (offer.getVisibility() == View.VISIBLE) takeOffer(); else pause(); }
                 return true;
+            case KeyEvent.KEYCODE_BACK:
+                if (press && offer.getVisibility() == View.VISIBLE) { offer.setVisibility(View.GONE); closed = true; return true; }
+                if (closed && event.getAction() == KeyEvent.ACTION_UP) { closed = false; return true; }
+                return super.dispatchKeyEvent(event);
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: case KeyEvent.KEYCODE_MEDIA_PLAY: case KeyEvent.KEYCODE_MEDIA_PAUSE: if (press) pause(); return true;
             case KeyEvent.KEYCODE_DPAD_RIGHT: if (press) click(1); return true;
             case KeyEvent.KEYCODE_DPAD_LEFT: if (press) click(-1); return true;
@@ -264,7 +278,58 @@ public class PlayActivity extends Activity implements AnalyticsListener {
         }
     }
 
-    private boolean held;
+    private boolean held, closed;
+
+    // ---- intros, recaps and credits
+
+    private TextView offer;  // Skip intro, while there is one to skip
+    private org.json.JSONObject places;  // what is still to be offered
+    private boolean asked;
+    private double offerEnd, noteAt;
+    private long offerUntil;
+    private String note = "";
+
+    /** Finds the places on another thread, as a recap may start at once. */
+    private void findPlaces(double total) {
+        asked = true;
+        boolean film = item.show.isEmpty();
+        if (!Library.get().setting(film ? "credits_note" : "skip_popup")) return;
+        new Thread(() -> {
+            try {
+                org.json.JSONObject found = new Web(this).skips(item, total);
+                Log.i("FilmTV", "skips: " + found);
+                later.post(() -> { if (film) { note = Skips.note(found); noteAt = Skips.noteAt(found, total); } else places = found; });
+            } catch (Exception e) { Log.i("FilmTV", "no skip times: " + e); }  // it is only a convenience
+        }).start();
+    }
+
+    private void checkPlaces() {
+        long length = player.getDuration();
+        if (length == C.TIME_UNSET || length <= 0) return;
+        if (!asked) findPlaces(length / 1000.0);
+        double at = player.getCurrentPosition() / 1000.0;
+        if (!note.isEmpty() && at >= noteAt - 2) { say("Before you go:   " + note, 9000); note = ""; }
+        if (offer.getVisibility() == View.VISIBLE) {
+            if (at >= offerEnd - 1 || SystemClock.elapsedRealtime() > offerUntil) offer.setVisibility(View.GONE);
+            return;
+        }
+        if (places == null) return;
+        for (String kind : Skips.KINDS) {
+            org.json.JSONArray place = places.optJSONArray(kind);
+            if (place == null || at < place.optDouble(0) || at >= place.optDouble(1) - 3) continue;
+            places.remove(kind);  // offered once
+            offerEnd = place.optDouble(1);
+            offerUntil = SystemClock.elapsedRealtime() + 20000;
+            offer.setText("Skip " + kind);
+            offer.setVisibility(View.VISIBLE);
+            return;
+        }
+    }
+
+    private void takeOffer() {
+        offer.setVisibility(View.GONE);
+        player.seekTo((long) (offerEnd * 1000));
+    }
 
     private void pause() {
         if (player.getPlayWhenReady()) player.pause(); else player.play();

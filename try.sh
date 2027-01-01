@@ -30,6 +30,10 @@ key DPAD_RIGHT 3; shot 32; key DPAD_CENTER 2; shot 33; key DPAD_CENTER 1; key DP
 key DPAD_RIGHT 2; key DPAD_RIGHT 3; shot 35; key DPAD_RIGHT 2; shot 36; key DPAD_RIGHT 3; key DPAD_CENTER 4; shot 37
 again; key DPAD_DOWN 3; shot 50; key DPAD_RIGHT 2; shot 51; a shell input keyevent DPAD_DOWN; shot 52; sleep 2; shot 53; key DPAD_DOWN 3; shot 54; for n in 1 2 3 4 5; do key DPAD_RIGHT 1; done; sleep 1; shot 60; for n in 1 2 3; do key DPAD_LEFT 1; done; shot 61; for n in 1 2 3; do key DPAD_LEFT 1; done; sleep 1; shot 62; a shell input keyevent DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_LEFT; sleep 2; shot 63; hold DPAD_CENTER 2; shot 64; key BACK 1; key DPAD_UP 3; shot 55; key DPAD_UP 2; key DPAD_UP 3; shot 56; key DPAD_UP 2; shot 57; key DPAD_RIGHT 1; key DPAD_RIGHT 1; shot 58; key DPAD_UP 2; shot 59; key DPAD_UP 2; shot 65; key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_LEFT 1; key DPAD_LEFT 1; key DPAD_CENTER 3; shot 66; key BACK 2; shot 67
 again; shot 38; key DPAD_RIGHT 2; shot 39; key DPAD_UP 2; key DPAD_LEFT 2; key DPAD_CENTER 2; shot 40; key BACK 1
+# the intro is offered, and skipped; then a film that has a scene after its credits
+a shell "cp /sdcard/Movies/film.mkv /sdcard/Movies/12-8.mkv; cp /sdcard/Movies/film.mkv /sdcard/Movies/24-27.mkv"
+again; key DPAD_CENTER 2; key DPAD_DOWN 1; key DPAD_CENTER 14; shot 70; key DPAD_CENTER 3; key DPAD_CENTER 1; shot 71; key BACK 3
+again; key DPAD_UP 2; key DPAD_UP 2; key DPAD_RIGHT 2; key DPAD_CENTER 10; key DPAD_UP 3; key DPAD_UP 9; shot 72; key DPAD_CENTER 2; shot 73; key BACK 3
 # the drive goes away: nothing may be lost
 a shell "mv $L /sdcard/Gone"; key HOME 2; a shell am force-stop filmandtv.app; a shell am start -n filmandtv.app/.HomeActivity; sleep 9; shot 10
 a shell "mv /sdcard/Gone $L"; key BACK 1

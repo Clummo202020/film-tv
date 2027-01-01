@@ -304,7 +304,7 @@ public class HomeActivity extends Activity {
         }).show();
     }
 
-    private static final String[][] SETTINGS = {{"hide_watched", "Hide what I've watched"}, {"next_new_shows", "New shows in Next Episodes"}, {"matching", "Match the TV to each film's frame rate"}};
+    private static final String[][] SETTINGS = {{"hide_watched", "Hide what I've watched"}, {"next_new_shows", "New shows in Next Episodes"}, {"skip_popup", "Offer to skip intros and recaps"}, {"credits_note", "Mention scenes after the credits"}, {"matching", "Match the TV to each film's frame rate"}};
 
     private void settings() {
         Library library = Library.get();

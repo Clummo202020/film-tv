@@ -96,4 +96,40 @@ public class SameAsKodiTest {
         assertEquals("main", got.get(1)); assertEquals("https://assets.fanart.tv/2", got.get(2)); assertEquals("spare", got.get(3)); assertEquals("https://assets.fanart.tv/any", got.get(4)); assertEquals("still5", got.get(5)); assertEquals("main", got.get(6));
         assertEquals("main", Extras.backgrounds(Arrays.asList(1, 2), "main", null, new ArrayList<>(), new HashMap<>()).get(2));
     }
+
+    @Test public void skipsTheSame() throws Exception {
+        JSONArray all = golden.getJSONArray("ends");
+        for (int n = 0; n < all.length(); n++) {
+            JSONObject one = all.getJSONObject(n), want = one.getJSONObject("want");
+            double total = one.getDouble("total");
+            List<Skips.Mark> marks = new ArrayList<>();
+            for (int i = 0; i < one.getJSONArray("marks").length(); i++) marks.add(new Skips.Mark(one.getJSONArray("marks").getJSONArray(i).getDouble(0), one.getJSONArray("marks").getJSONArray(i).getString(1)));
+            List<JSONObject> replies = new ArrayList<>();
+            for (int i = 0; i < one.getJSONArray("replies").length(); i++) replies.add(one.getJSONArray("replies").getJSONObject(i));
+            if (one.getBoolean("film")) {
+                JSONObject end = Skips.filmEnd(replies, marks, total);
+                assertEquals(one.toString(), want.getString("text"), Skips.note(end));
+                if (!want.getString("text").isEmpty()) assertEquals(one.toString(), want.getDouble("at"), Skips.noteAt(end, total), 1e-6);
+                continue;
+            }
+            JSONObject web = new JSONObject();
+            for (JSONObject reply : replies) Skips.add(web, reply, total);
+            places(one, want.getJSONObject("web"), web);
+            places(one, want.getJSONObject("chapters"), Skips.fromChapters(marks, total));
+        }
+    }
+
+    private static void places(JSONObject one, JSONObject want, JSONObject got) throws Exception {
+        for (String kind : Skips.KINDS) {
+            assertEquals(one.toString(), want.has(kind), got.has(kind));
+            for (int i = 0; want.has(kind) && i < 2; i++) assertEquals(one.toString(), want.getJSONArray(kind).getDouble(i), got.getJSONArray(kind).getDouble(i), 0.11);
+        }
+    }
+
+    @Test public void readsTheSameChapters() throws Exception {
+        List<Skips.Mark> got = Mkv.chapters(new java.io.File(getClass().getResource("/chapters.mkv").toURI()));
+        JSONArray want = golden.getJSONArray("chapters");
+        assertEquals(want.length(), got.size());
+        for (int n = 0; n < got.size(); n++) { assertEquals(want.getJSONArray(n).getDouble(0), got.get(n).start, 1e-6); assertEquals(want.getJSONArray(n).getString(1), got.get(n).name); }
+    }
 }

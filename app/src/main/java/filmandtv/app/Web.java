@@ -56,7 +56,7 @@ final class Web {
         for (int n = 0; n < headers.length; n += 2) link.setRequestProperty(headers[n], headers[n + 1]);
         try {
             int code = link.getResponseCode();
-            if (code == 404) throw new FileNotFoundException(new URL(address).getHost() + " has nothing on this");
+            if (code == 404 || code == 400) throw new FileNotFoundException(new URL(address).getHost() + " has nothing on this");
             if (code == 401 || code == 403) throw new IOException(new URL(address).getHost() + " did not accept the key");
             if (code != 200) throw new IOException(new URL(address).getHost() + " returned error " + code);
             ByteArrayOutputStream all = new ByteArrayOutputStream();
@@ -95,6 +95,46 @@ final class Web {
         if (number == 0) return new JSONArray();
         String path = "/" + what + "s/" + number + (season < 0 ? "" : "/seasons/" + season + "/episodes/" + episode) + "/comments/likes?limit=50";
         return new JSONArray(kept("comments:" + path, 1, () -> Extras.comments(new JSONArray(fetch(base + path, headers))).toString()));
+    }
+
+    // ---- what to skip
+
+    private interface Reply { JSONObject get() throws IOException, JSONException; }
+
+    /** The reply, or an empty one if the title is not known there. Null if it could not be asked. */
+    private static JSONObject reply(Reply ask) {
+        try { return ask.get(); }
+        catch (FileNotFoundException e) { return new JSONObject(); }
+        catch (IOException | JSONException e) { return null; }
+    }
+
+    /** Where the intro and recap of an episode are, or how a film ends, from the file's chapters and then from the services. */
+    JSONObject skips(Item item, double total) throws IOException, JSONException {
+        List<Skips.Mark> marks = Mkv.chapters(new File(item.path));
+        boolean film = item.show.isEmpty();
+        JSONObject own = film ? new JSONObject() : Skips.fromChapters(marks, total);
+        if (own.length() == Skips.KINDS.length || !item.id.matches("\\d+") || !film && (item.season < 1 || item.season >= 9999)) return own;
+        String other = settings.getString("skip_base", ""), first = other.isEmpty() ? "https://api.theintrodb.org/v4" : other, second = other.isEmpty() ? "https://api.introdb.app" : other;
+        String which = film ? "" : "&season=" + item.season + "&episode=" + item.episodes.get(0), agent = "FilmAndTV/0.8";
+        Ask ask = () -> {
+            List<JSONObject> replies = new ArrayList<>();
+            JSONObject found = new JSONObject();
+            if (film) replies.add(reply(() -> tmdb.ask("/movie/" + item.id + "/keywords")));
+            replies.add(reply(() -> new JSONObject(fetch(first + "/media?tmdb_id=" + item.id + which + "&duration_ms=" + (long) (total * 1000), "User-Agent", agent, "Accept", "application/json"))));
+            if (!film && replies.get(0) != null) Skips.add(found, replies.get(0), total);
+            if (!item.imdb.isEmpty() && found.length() < Skips.KINDS.length) {
+                replies.add(reply(() -> new JSONObject(fetch(second + "/segments?imdb_id=" + item.imdb + (film ? "&is_movie=true" : which), "User-Agent", agent, "Accept", "application/json"))));
+                if (!film && replies.get(replies.size() - 1) != null) Skips.add(found, replies.get(replies.size() - 1), total);
+            }
+            replies.removeIf(one -> one == null);
+            if (replies.isEmpty()) throw new IOException("no service could be reached");
+            return (film ? Skips.filmEnd(replies, marks, total) : found).toString();
+        };
+        String name = "skips:" + item.keys.get(0) + ":" + (long) total / 10;
+        JSONObject found = new JSONObject(kept(name, 60, ask));
+        if (film ? Skips.note(found).isEmpty() : found.length() == 0) found = new JSONObject(kept(name, 4, ask));  // somebody may have added it
+        for (String kind : Skips.KINDS) if (own.has(kind)) found.put(kind, own.get(kind));
+        return found;
     }
 
     // ---- a background for each season
