@@ -29,6 +29,7 @@ final class Look {
     private final ImageView logo;
     private final TextView title, heading, details, plot;
     private int front;
+    TextView label;  // sits just above the title or the logo
     private Item shown;
     private final Runnable load = this::picture;
 
@@ -100,16 +101,26 @@ final class Look {
         plot.setText(item.plot);
         title.setVisibility(item.logo.isEmpty() ? View.VISIBLE : View.INVISIBLE);
         logo.setImageDrawable(null);
+        if (item.logo.isEmpty()) labelAboveTitle();
         if (!item.logo.isEmpty()) {
             Glide.with(activity).load(item.logo).into(new CustomTarget<Drawable>(px(640), px(220)) {
                 @Override public void onResourceReady(Drawable picture, Transition<? super Drawable> how) { if (shown == item) logo(picture); }
-                @Override public void onLoadFailed(Drawable none) { if (shown == item) title.setVisibility(View.VISIBLE); }
+                @Override public void onLoadFailed(Drawable none) { if (shown == item) { title.setVisibility(View.VISIBLE); labelAboveTitle(); } }
                 @Override public void onLoadCleared(Drawable none) { }
             });
         }
         page.removeCallbacks(load);
         page.postDelayed(load, 150);  // not for each one passed on the way
     }
+
+    private void label(float top) {
+        if (label == null) return;
+        float to = top - px(64) - px(226);
+        if (label.getTag() == null) label.setTranslationY(to); else label.animate().translationY(to).setDuration(200);
+        label.setTag(true);
+    }
+
+    private void labelAboveTitle() { title.post(() -> { if (title.getVisibility() == View.VISIBLE) label(px(520) - Math.max(1, title.getLineCount()) * title.getLineHeight()); }); }
 
     /** At the bottom left of its space, as large as fits. */
     private void logo(Drawable picture) {
@@ -118,6 +129,7 @@ final class Look {
         matrix.setScale(size, size);
         matrix.postTranslate(0, px(220) - h * size);
         logo.setImageMatrix(matrix);
+        label(px(520) - h * size);
         logo.setImageDrawable(picture);
         logo.setAlpha(0f);
         logo.animate().alpha(1).setDuration(250);

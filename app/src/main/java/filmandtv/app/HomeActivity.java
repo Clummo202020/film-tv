@@ -45,6 +45,7 @@ public class HomeActivity extends Activity {
         look = new Look(this);
         name = look.text(36, Look.RED, R.font.inter_bold);
         look.place(name, 50, 226, 900, 50);
+        look.label = name;
         below = look.text(24, Look.GREY, R.font.inter);
         look.place(below, 50, 982, 900, 36);
         for (int n = 0; n < PEEK; n++) {
