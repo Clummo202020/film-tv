@@ -111,6 +111,7 @@ final class Lists {
                 if (slot == 0) first.add(one.group);
                 else if (first.contains(one.group)) one.group += " (2)";
                 one.key = Integer.toHexString(one.url.hashCode()) + "-" + Integer.toHexString(one.name.hashCode());
+                one.name = Names.event(one.name);
                 both.add(one);
             }
         }
@@ -137,6 +138,7 @@ final class Lists {
 
     Channel find(String key) {
         for (Channel one : all) if (one.key.equals(key)) return one;
+        if (key.contains("-")) for (Channel one : all) if (one.key.startsWith(key.substring(0, key.indexOf('-') + 1))) return one;  // the same address, with another event on it
         String name = key.substring(key.indexOf('-') + 1);  // the same name, where only its address has changed
         for (Channel one : all) if (!key.isEmpty() && one.key.endsWith("-" + name)) return one;
         return null;

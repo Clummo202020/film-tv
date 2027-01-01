@@ -103,4 +103,13 @@ public class WordsTest {
         assertEquals("", Labels.language("und", false));
         assertEquals("Audio description", Labels.language("en", true));
     }
+
+    @Test public void events() {
+        String[][] each = {{"US (Paramount 001) | Sheffield United vs. Middlesbrough (2026-12-26 08:20:00)", "Sheffield United vs. Middlesbrough"}, {"CA (TSN+ 055) | (2098-12-31 08:00:11)", "TSN+ 055"}, {"AU (STAN 40) | No event streaming", "STAN 40"},
+                {"(Apple) (MLS) 001 | Vancouver vs. New England (2026-12-18 19:25:00)", "Vancouver vs. New England"}, {"Next | Hull vs. Liverpool | all | 26-12-2026 | 18:15 (GMT) | 8K EXCLUSIVE | CA: SOCCER PPV 13", "Hull vs. Liverpool"}, {"- NO EVENT STREAMING - | 8K EXCLUSIVE | US: APPLE TV F1 PPV 16", "APPLE TV F1 PPV 16"},
+                {"UEFA | 13 - Sheriff Tiraspol vs Servette 20.00", "Sheriff Tiraspol vs Servette"}, {"UEFA | 07 - Jablonec vs Iberia 1999 8:00 PM", "Jablonec vs Iberia 1999"}, {"NFL | 06 - 12/26 8pm Commanders at Vikings", "Commanders at Vikings"}, {"NFL | 14 - 4:25pm 49ers at Chiefs", "49ers at Chiefs"},
+                {"PPV EVENT 06: Haney vs. Paro (12.19 8:00 PM ET)", "Haney vs. Paro"}, {"EPL 02: 15:00 Manchester City vs Hull City", "Manchester City vs Hull City"}, {"Orlando Magic vs Toronto Raptors @ Dec 26 7:00 PM :NBA 05", "Orlando Magic vs Toronto Raptors"}, {":NBA 12", "NBA 12"},
+                {"Sky Sports Main Event", "Sky Sports Main Event"}, {"Channel 4 | HD", "Channel 4 | HD"}, {"Setanta | Event 4", "Setanta | Event 4"}, {"BBC One: London", "BBC One: London"}};
+        for (String[] one : each) assertEquals(one[1], Names.event(one[0]));
+    }
 }
