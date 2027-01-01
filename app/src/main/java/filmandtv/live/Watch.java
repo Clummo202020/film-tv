@@ -22,6 +22,7 @@ import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DataSpec;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.datasource.TransferListener;
 import androidx.media3.exoplayer.DecoderCounters;
 import androidx.media3.exoplayer.DefaultLoadControl;
@@ -43,7 +44,7 @@ import java.util.Set;
 final class Watch implements AnalyticsListener {
     interface Told { void trouble(String words); void rate(float rate); }
 
-    private static final int STALLED = 8000, STUCK = 2500, SLOW = 4000;  // without anything coming, and with plenty here but not playing
+    private static final int STALLED = 10000, STUCK = 4000, START = 12000;  // without anything coming, and with plenty here but not playing
     private static final String BROKEN = "This channel isn't working right now.\nTry another one.";
     private final Context context;
     private final PlayerView view;
@@ -108,6 +109,16 @@ final class Watch implements AnalyticsListener {
         next("asked for");
     }
 
+    private String reason = "", last = "none";
+
+    /** Lets go of what is playing at once: a provider may allow only one at a time, and takes a moment to notice. */
+    void drop() {
+        later.removeCallbacksAndMessages(null);
+        if (player != null) { player.stop(); player.clearMediaItems(); }
+        channel = null;
+        told.trouble("");
+    }
+
     private void next(String why) {
         at = (at + 1) % copies.size();
         moved++;
@@ -118,7 +129,8 @@ final class Watch implements AnalyticsListener {
         Log.i("LiveTV", "stream " + (at + 1) + " of " + copies.size() + ": " + why);
         later.removeCallbacksAndMessages(null);
         boolean all = moved >= copies.size();  // none of them will do: wait, and go round again
-        told.trouble(all ? BROKEN : "Trying another stream…");
+        last = why;
+        told.trouble(all ? BROKEN : "Trying another stream…\n(" + why + ")");
         later.postDelayed(this::begin, all ? 6000 : 100);
     }
 
@@ -160,9 +172,11 @@ final class Watch implements AnalyticsListener {
             else {
                 boolean plenty = here - player.getCurrentPosition() > 4000;
                 if (!plenty && here > furthest + 200) { furthest = here; waiting = now; }  // filling up again: give it time
-                if (now - waiting > (plenty ? STUCK : !others() ? STALLED : shown ? SLOW : 7000) || now - began > 15000) {
+                if (now - waiting > (plenty ? STUCK : shown ? STALLED : START) || now - began > 25000) {
                     String why = (plenty ? "stuck" : "nothing coming") + ", at " + player.getCurrentPosition() + " with up to " + here + counted("picture", player.getVideoDecoderCounters()) + counted("sound", player.getAudioDecoderCounters());
-                    if (!plenty && others()) next(why); else again(why);
+                    reason = plenty ? "stuck with plenty here" : shown ? "nothing arriving for 10 seconds" : "didn't start in 12 seconds";
+                    Log.i("LiveTV", why);
+                    if (!plenty && others()) next(reason); else again(reason);
                     return;
                 }
             }
@@ -201,11 +215,11 @@ final class Watch implements AnalyticsListener {
 
     /** The same stream again, or after that another. */
     private void again(String why) {
-        if (++tries > 1 && others()) { next(why); return; }
+        if (++tries > 3 && others()) { next(why); return; }
         Log.i("LiveTV", "trying again (" + tries + "): " + why);
         later.removeCallbacksAndMessages(null);
-        if (tries >= 3) told.trouble(BROKEN);
-        later.postDelayed(this::begin, tries < 2 ? 300 : tries < 4 ? 2000 : 8000);
+        if (tries > 3) told.trouble(BROKEN);
+        later.postDelayed(this::begin, tries < 2 ? 500 : tries < 4 ? 2000 : 8000);
     }
 
     @Override public void onPlayerError(EventTime when, PlaybackException e) {
@@ -214,7 +228,9 @@ final class Watch implements AnalyticsListener {
         String url = copies.get(at).url;
         if (odd && playlists.add(url)) { begin(); return; }
         if (odd) playlists.remove(url);
-        again(e.getErrorCodeName());
+        String why = e.getErrorCodeName().replace("ERROR_CODE_", "").replace('_', ' ').toLowerCase(java.util.Locale.ROOT);
+        if (e.getCause() instanceof HttpDataSource.InvalidResponseCodeException) why = "the server answered " + ((HttpDataSource.InvalidResponseCodeException) e.getCause()).responseCode;
+        again(why);
     }
 
     @Override public void onPlaybackStateChanged(EventTime when, int state) {
@@ -223,9 +239,9 @@ final class Watch implements AnalyticsListener {
             long now = SystemClock.elapsedRealtime();
             stops.add(now);
             while (now - stops.peek() > 60000) stops.remove();
-            if (stops.size() >= 4) { next("keeps stopping"); return; }
+            if (stops.size() >= 5) { next("stopped 5 times in a minute"); return; }
         }
-        if (state == Player.STATE_ENDED) again("the stream ended");
+        if (state == Player.STATE_ENDED && player.getMediaItemCount() > 0) again("the stream ended");
         if (state == Player.STATE_READY) told.trouble("");
     }
 
@@ -340,11 +356,11 @@ final class Watch implements AnalyticsListener {
         DecoderCounters c = player.getVideoDecoderCounters();
         if (c != null) c.ensureUpdated();
         Runtime box = Runtime.getRuntime();
-        return String.format(java.util.Locale.UK, "Picture   %s\nDecoder   %s\nRate   %s, TV %.2f Hz\nSound   %s\nDecoder   %s\nFrames   %d shown, %d dropped\nReady   %.1f seconds\nComing in   %.1f Mb/s\nWaits   %d\nStream   %d of %d\nMemory   %d of %d MB",
+        return String.format(java.util.Locale.UK, "Picture   %s\nDecoder   %s\nRate   %s, TV %.2f Hz\nSound   %s\nDecoder   %s\nFrames   %d shown, %d dropped\nReady   %.1f seconds\nComing in   %.1f Mb/s\nWaits   %d\nStream   %d of %d\nLast swap   %s\nMemory   %d of %d MB",
                 picture == null ? "-" : picture.width + " x " + picture.height + "  " + String.valueOf(picture.sampleMimeType).replace("video/", "") + (picture.codecs == null ? "" : "  " + picture.codecs), decoder,
                 exact() > 0 ? String.format(java.util.Locale.UK, "%.3f", exact()) : "not known", tv,
                 sound == null ? "-" : String.valueOf(sound.sampleMimeType).replace("audio/", "") + "  " + sound.channelCount + " channels", soundDecoder,
-                c == null ? 0 : c.renderedOutputBufferCount, c == null ? 0 : c.droppedBufferCount, (player.getBufferedPosition() - player.getCurrentPosition()) / 1000f, speed, waits, at + 1, copies.size(),
+                c == null ? 0 : c.renderedOutputBufferCount, c == null ? 0 : c.droppedBufferCount, (player.getBufferedPosition() - player.getCurrentPosition()) / 1000f, speed, waits, at + 1, copies.size(), last,
                 (box.totalMemory() - box.freeMemory()) >> 20, box.maxMemory() >> 20);
     }
 }

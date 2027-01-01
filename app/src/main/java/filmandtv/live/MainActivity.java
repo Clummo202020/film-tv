@@ -165,6 +165,8 @@ public class MainActivity extends Activity {
     }
 
     private void play(Channel one, int wait) {
+        boolean same = watch.channel() != null && watch.channel().key.equals(one.key);
+        if (wait > 0 && !same) watch.drop();
         playing = one;
         lists.last("channel", one.key);
         lists.last("group", group);
