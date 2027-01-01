@@ -18,8 +18,13 @@ a logcat -c
 a shell am start -n filmandtv.app/.HomeActivity; sleep 9; shot 01
 again() { a shell am force-stop filmandtv.app; a shell am start -n filmandtv.app/.HomeActivity; sleep 7; }
 a shell "cp /sdcard/Movies/film.mkv /sdcard/Movies/12-8.mkv; cp /sdcard/Movies/film.mkv /sdcard/Movies/24-27.mkv"
-# the popup comes back until OK has been pressed
-key BACK 2; shot 20; again; sleep 3; shot 21; key DPAD_CENTER 2; shot 22; again; sleep 3; shot 23
+# a pretend USB drive, with a library folder on it: the backup goes there, and is found again
+key DPAD_CENTER 1; a shell sm set-virtual-disk true; sleep 5; D=$(timeout 20 adb shell sm list-disks | tr -d '\r' | tail -1); a shell sm partition $D public; sleep 10; a shell sm list-volumes; a shell ls /storage; U=$(timeout 20 adb shell ls /storage | tr -d '\r' | grep -vE 'emulated|self' | head -1); echo "drive $U"
+a shell "mkdir -p /storage/$U/Films"; a shell "run-as filmandtv.app ls /storage; echo as the app: \$?"; a shell 'rm -r "/sdcard/Film and TV backup"'
+again; key DPAD_UP 2; key DPAD_LEFT 2; key DPAD_CENTER 2; for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19; do key DPAD_DOWN 0; done; sleep 1; key DPAD_UP 1; shot 20; key DPAD_CENTER 3; shot 21
+key DPAD_CENTER 2; for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19; do key DPAD_DOWN 0; done; sleep 1; key DPAD_UP 1; key DPAD_UP 1; key DPAD_UP 1; key DPAD_UP 1; key DPAD_UP 1; key DPAD_CENTER 2; key DPAD_CENTER 3; shot 22; key DPAD_DOWN 1; key DPAD_CENTER 3; shot 23; key DPAD_DOWN 1; for n in 1 2 3; do key DPAD_DOWN 0; done; key DPAD_CENTER 2; shot 24; key DPAD_CENTER 6
+key DPAD_CENTER 2; for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19; do key DPAD_DOWN 0; done; sleep 1; key DPAD_UP 1; key DPAD_UP 1; key DPAD_CENTER 5; shot 25; a shell "ls -lR /storage/$U | head -20"; key DPAD_CENTER 2; for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19; do key DPAD_DOWN 0; done; sleep 1; key DPAD_UP 1; key DPAD_CENTER 3; shot 26; key DPAD_CENTER 2; key DPAD_RIGHT 1; key DPAD_CENTER 10; shot 27
+a shell 'rm /sdcard/Download/filmandtv-copy.json'; a shell pm clear filmandtv.app; a shell pm grant filmandtv.app android.permission.READ_EXTERNAL_STORAGE; a shell pm grant filmandtv.app android.permission.WRITE_EXTERNAL_STORAGE; again; shot 28; key DPAD_CENTER 12; shot 29
 } 2>&1 | tee shots/steps.txt
 timeout 30 adb logcat -d -s FilmTV AndroidRuntime > shots/log.txt
 kill %1

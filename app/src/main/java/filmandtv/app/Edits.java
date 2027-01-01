@@ -314,10 +314,7 @@ final class Edits {
         List<File> inside = new ArrayList<>();
         List<String> names = new ArrayList<>();
         if (at == null) {
-            inside.add(new File("/storage/emulated/0"));
-            names.add("Shield");
-            File[] drives = new File("/storage").listFiles();
-            if (drives != null) for (File drive : drives) if (!drive.getName().equals("emulated") && !drive.getName().equals("self") && drive.list() != null) { inside.add(drive); names.add("Drive " + drive.getName()); }
+            for (java.util.Map.Entry<File, String> drive : Backup.drives(on).entrySet()) { inside.add(drive.getKey()); names.add(drive.getValue()); }
         } else {
             names.add("Use this folder");
             inside.add(null);

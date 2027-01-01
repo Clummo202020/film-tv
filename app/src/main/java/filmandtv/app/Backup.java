@@ -113,13 +113,24 @@ final class Backup {
 
     // ---- going back to one
 
+    /** {drive: what it is called}. Android does not let an app look in /storage for itself. */
+    static Map<File, String> drives(Context context) {
+        Map<File, String> found = new java.util.LinkedHashMap<>();
+        found.put(new File("/storage/emulated/0"), "Shield");
+        for (android.os.storage.StorageVolume one : context.getSystemService(android.os.storage.StorageManager.class).getStorageVolumes()) {
+            if (one.isPrimary() || !android.os.Environment.MEDIA_MOUNTED.equals(one.getState())) continue;
+            File at = android.os.Build.VERSION.SDK_INT >= 30 ? one.getDirectory() : one.getUuid() == null ? null : new File("/storage", one.getUuid());
+            if (at != null) found.put(at, one.getDescription(context));
+        }
+        if (Library.get() != null) found.putIfAbsent(drive(Library.get().sections()), "Drive");
+        Log.i("FilmTV", "drives: " + found);
+        return found;
+    }
+
     /** The backups on the drives, newest first. */
-    private static List<File> found() {
-        List<File> drives = new ArrayList<>(), found = new ArrayList<>();
-        File[] all = new File("/storage").listFiles();
-        if (all != null) for (File one : all) if (!one.getName().equals("self") && !one.getName().equals("emulated")) drives.add(one);
-        drives.add(new File("/storage/emulated/0"));
-        for (File one : drives) for (String name : new String[] {NOW, BEFORE}) { File file = new File(new File(one, FOLDER), name); if (file.canRead()) found.add(file); }
+    private static List<File> found(Context context) {
+        List<File> found = new ArrayList<>();
+        for (File one : drives(context).keySet()) for (String name : new String[] {NOW, BEFORE}) { File file = new File(new File(one, FOLDER), name); if (file.canRead()) found.add(file); }
         found.sort((a, b) -> Long.compare(b.lastModified(), a.lastModified()));
         return found;
     }
@@ -127,7 +138,7 @@ final class Backup {
     /** Lets the user choose one. Quiet is to say nothing if there is none. */
     static void restore(Activity on, boolean quiet) {
         new Thread(() -> {
-            List<File> all = found();
+            List<File> all = found(on);
             String[] names = new String[all.size()];
             for (int n = 0; n < names.length; n++) names[n] = when(all.get(n).lastModified());
             on.runOnUiThread(() -> {
