@@ -18,12 +18,8 @@ a logcat -c
 a shell am start -n filmandtv.app/.HomeActivity; sleep 9; shot 01
 again() { a shell am force-stop filmandtv.app; a shell am start -n filmandtv.app/.HomeActivity; sleep 7; }
 a shell "cp /sdcard/Movies/film.mkv /sdcard/Movies/12-8.mkv; cp /sdcard/Movies/film.mkv /sdcard/Movies/24-27.mkv"
-# a popup about a new season, and the list of them
-again; sleep 4; shot 20; key DPAD_CENTER 2; again; sleep 3; shot 21; key DPAD_UP 2; key DPAD_LEFT 2; key DPAD_CENTER 2; for n in 1 2 3 4 5 6 7; do key DPAD_DOWN 0; done; sleep 1; shot 22; key DPAD_CENTER 3; shot 23; key DPAD_CENTER 2; shot 24; key DPAD_CENTER 3; shot 25; key BACK 1
-# a backup, then everything is wiped, then it is brought back
-again; key DPAD_UP 2; key DPAD_LEFT 2; key DPAD_CENTER 2; for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do key DPAD_DOWN 0; done; key DPAD_UP 1; key DPAD_UP 1; shot 30; key DPAD_CENTER 4; shot 31; a shell "ls -l '/sdcard/Film and TV backup'"
-again; key DPAD_RIGHT 1; hold DPAD_CENTER 2; key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_CENTER 3; shot 32; key DPAD_UP 2; key DPAD_LEFT 2; key DPAD_CENTER 2; for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do key DPAD_DOWN 0; done; key DPAD_UP 1; key DPAD_UP 1; key DPAD_CENTER 4
-a shell 'rm /sdcard/Download/filmandtv-copy.json'; a shell pm clear filmandtv.app; a shell pm grant filmandtv.app android.permission.READ_EXTERNAL_STORAGE; a shell pm grant filmandtv.app android.permission.WRITE_EXTERNAL_STORAGE; again; shot 33; key DPAD_CENTER 12; shot 34; key DPAD_UP 2; shot 35; key DPAD_LEFT 2; key DPAD_CENTER 2; for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do key DPAD_DOWN 0; done; key DPAD_UP 1; shot 36; key DPAD_CENTER 3; shot 37; key DPAD_CENTER 2; shot 38; key BACK 1; a shell "ls -l '/sdcard/Film and TV backup'"
+# the popup comes back until OK has been pressed
+key BACK 2; shot 20; again; sleep 3; shot 21; key DPAD_CENTER 2; shot 22; again; sleep 3; shot 23
 } 2>&1 | tee shots/steps.txt
 timeout 30 adb logcat -d -s FilmTV AndroidRuntime > shots/log.txt
 kill %1

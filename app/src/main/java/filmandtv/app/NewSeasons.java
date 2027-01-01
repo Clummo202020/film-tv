@@ -164,8 +164,8 @@ final class NewSeasons {
         if (on.isDestroyed() || on.isFinishing() || !on.hasWindowFocus()) return;  // something else is on, so it can wait for the next time
         StringBuilder text = new StringBuilder();
         for (New one : fresh) text.append(text.length() == 0 ? "" : "\n\n").append(one.title).append("\nSeason ").append(one.season).append(" has started. Episode 1 was first shown on ").append(Library.day(one.date)).append(", so it should be available.");
-        new AlertDialog.Builder(on).setTitle(fresh.size() == 1 ? "New season" : "New seasons").setMessage(text).setPositiveButton("OK", null).show();
-        for (New one : fresh) add(on, "seasons_told", one.key());
+        new AlertDialog.Builder(on).setTitle(fresh.size() == 1 ? "New season" : "New seasons").setMessage(text)
+                .setPositiveButton("OK", (d, n) -> { for (New one : fresh) add(on, "seasons_told", one.key()); }).setCancelable(false).show();  // until then it comes back each time
     }
 
     /** The list, for Settings. */
