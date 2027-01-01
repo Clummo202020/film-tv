@@ -8,6 +8,7 @@ final class Item {
     String title = "", heading = "", details = "", plot = "", logo = "", fanart = "", poster = "";
     String path;  // null for a show
     String id = "", root;  // the show, or the film
+    String action = "";  // for the last row: what it opens
     String show = "";  // empty for a film
     int season;
     final List<Long> episodes = new ArrayList<>();

@@ -22,6 +22,9 @@ for n in 1 2 3 4; do key DPAD_DOWN 1; done; shot 03; key DPAD_CENTER 4; shot 04;
 key DPAD_DOWN 2; key DPAD_RIGHT 2; shot 05
 hold DPAD_CENTER 2; key DPAD_DOWN 1; shot 06; key DPAD_CENTER 2; shot 07; key ENTER 3; shot 08
 key DPAD_DOWN 1; key DPAD_CENTER 4; shot 09
+key BACK 1; key BACK 1; key DPAD_UP 2; shot 20; key DPAD_CENTER 3; shot 21; key DPAD_RIGHT 2; shot 22; key BACK 2
+key DPAD_RIGHT 1; key DPAD_CENTER 3; shot 23; key BACK 2; key DPAD_RIGHT 1; key DPAD_CENTER 2; a shell input text marsh; key ENTER 1; key ENTER 3; shot 24
+key BACK 2; key BACK 1; shot 25; a shell input keyevent BACK; sleep 2; key DPAD_UP 2; key DPAD_LEFT 2; shot 26; key DPAD_CENTER 2; shot 27; key DPAD_CENTER 2; shot 28; key BACK 2; shot 29
 # the drive goes away: nothing may be lost
 a shell "mv $L /sdcard/Gone"; key HOME 2; a shell am force-stop filmandtv.app; a shell am start -n filmandtv.app/.HomeActivity; sleep 9; shot 10
 a shell "mv /sdcard/Gone $L"; key BACK 1

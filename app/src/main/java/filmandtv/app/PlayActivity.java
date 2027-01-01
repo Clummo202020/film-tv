@@ -53,7 +53,7 @@ public class PlayActivity extends Activity implements AnalyticsListener {
     private FrameLayout controls;
     private float scale;
     private volatile List<Mkv.Sub> inFile = new ArrayList<>();
-    private boolean known, stopped, saved, technical;
+    private boolean known, stopped, saved, technical, matching;
     private int clicks, way, dropped, gaps;
     private long savedAt;
     private Format audio, video;
@@ -114,7 +114,9 @@ public class PlayActivity extends Activity implements AnalyticsListener {
             runOnUiThread(() -> {
                 if (isDestroyed() || isFinishing()) return;
                 rate = found;
-                FrameRate.match(this, found, what -> { tv = what; begin(view, film); });
+                matching = Library.get().setting("matching");
+                if (!matching) { tv = "matching is off"; begin(view, film); }
+                else FrameRate.match(this, found, what -> { tv = what; begin(view, film); });
             });
         }).start();
     }
@@ -189,6 +191,7 @@ public class PlayActivity extends Activity implements AnalyticsListener {
         later.post(() -> {
             if (player == null) return;
             rate = found;
+            if (!matching) return;
             if (found == 0) { tv = "no steady frame rate"; return; }
             boolean going = player.getPlayWhenReady();
             player.pause();

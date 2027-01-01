@@ -21,7 +21,7 @@ import java.io.File;
 
 /** The spotlight: one full screen picture with a title's details over it. Sizes are those of a 1920 x 1080 screen. */
 final class Look {
-    static final int WHITE = 0xFFE8E8EC, GREY = 0xFFB8B8C2;
+    static final int RED = 0xFFF0364E, WHITE = 0xFFE8E8EC, GREY = 0xFFB8B8C2;
     final Activity activity;
     final FrameLayout page;
     private final float scale;

@@ -1,0 +1,118 @@
+package filmandtv.app;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
+import android.widget.ListView;
+import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Every show or film in order, or what a search found. Left and Right jump to another letter. */
+public class ListActivity extends Activity {
+    private Look look;
+    private ListView list;
+    private TextView heading, letter;
+    private ArrayAdapter<Item> adapter;
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        if (Library.get() == null) { finish(); return; }
+        look = new Look(this);
+        View dark = new View(this);
+        dark.setBackground(new GradientDrawable(GradientDrawable.Orientation.RIGHT_LEFT, new int[] {0xE6000000, 0xD0000000, 0x00000000}));
+        look.place(dark, 820, 0, 1100, 1080);
+        heading = look.text(30, Look.WHITE, R.font.inter_bold);
+        look.place(heading, 1130, 120, 600, 44);
+        letter = look.text(30, Look.RED, R.font.inter_bold);
+        letter.setGravity(android.view.Gravity.END);
+        look.place(letter, 1740, 120, 110, 44);
+        adapter = new ArrayAdapter<Item>(this, 0) {
+            @Override public View getView(int n, View old, ViewGroup parent) {
+                TextView view = old != null ? (TextView) old : look.text(26, Look.WHITE, R.font.inter);
+                Item item = getItem(n);
+                view.setText(item.title + (item.watched ? "   \u2713" : item.percent > 0 ? "   " + item.percent + "%" : ""));
+                view.setTextColor(item.watched ? 0xFF85858F : Look.WHITE);
+                view.setSingleLine();
+                view.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                view.setPadding(look.px(24), look.px(19), look.px(24), look.px(19));
+                return view;
+            }
+        };
+        list = new ListView(this);
+        list.setAdapter(adapter);
+        list.setDivider(null);
+        list.setVerticalScrollBarEnabled(false);
+        GradientDrawable focus = new GradientDrawable();
+        focus.setColor(0x38FFFFFF);
+        focus.setCornerRadius(look.px(12));
+        list.setSelector(focus);
+        list.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> a, View view, int n, long id) { look.show(adapter.getItem(n)); letter.setText(initial(adapter.getItem(n))); }
+            @Override public void onNothingSelected(AdapterView<?> a) { }
+        });
+        list.setOnItemClickListener((a, view, n, id) -> {
+            Item item = adapter.getItem(n);
+            if (item.isShow()) startActivity(new Intent(this, ShowActivity.class).putExtra("id", item.id));
+            else PlayActivity.open(this, item);
+        });
+        list.setOnItemLongClickListener((a, view, n, id) -> { menu(adapter.getItem(n)); return true; });
+        look.place(list, 1106, 190, 770, 850);
+        setContentView(look.page);
+        list.requestFocus();
+    }
+
+    @Override protected void onResume() { super.onResume(); if (Library.get() != null) load(); }
+
+    private void load() {
+        String kind = getIntent().getStringExtra("kind"), query = getIntent().getStringExtra("query");
+        List<Item> found = query == null ? Library.get().all(kind) : Library.get().search(query);
+        heading.setText(query != null ? "\u201C" + query + "\u201D" : kind.equals("tv") ? "All TV Shows" : "All Movies");
+        int at = Math.max(0, list.getSelectedItemPosition());
+        adapter.clear();
+        adapter.addAll(found);
+        if (found.isEmpty()) { heading.setText("Nothing found for \u201C" + query + "\u201D"); return; }
+        at = Math.min(at, found.size() - 1);
+        list.setSelection(at);
+        look.show(found.get(at));
+        letter.setText(initial(found.get(at)));
+    }
+
+    private static String initial(Item item) {
+        String order = Library.order(item.title).trim();
+        return order.isEmpty() || !Character.isLetter(order.charAt(0)) ? "#" : order.substring(0, 1).toUpperCase(java.util.Locale.UK);
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        int by = event.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : event.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0;
+        if (by == 0 || adapter == null || adapter.isEmpty()) return super.dispatchKeyEvent(event);
+        if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
+        int at = Math.max(0, list.getSelectedItemPosition()), size = adapter.getCount();
+        String now = initial(adapter.getItem(at));
+        if (by > 0) { while (at < size - 1 && initial(adapter.getItem(at)).equals(now)) at++; }
+        else {
+            if (at > 0) at--;
+            String before = initial(adapter.getItem(at));
+            while (at > 0 && initial(adapter.getItem(at - 1)).equals(before)) at--;
+        }
+        list.setSelection(at);
+        return true;
+    }
+
+    private void menu(Item item) {
+        List<String> names = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        History history = Library.get().history;
+        names.add(item.watched ? "Mark as unwatched" : "Mark as watched");
+        actions.add(() -> { if (item.isShow()) history.markAll(Library.get().episodes(item.id, null), !item.watched); else history.mark(item, !item.watched); });
+        if (item.percent > 0) { names.add("Clear progress"); actions.add(() -> history.clear(item)); }
+        new AlertDialog.Builder(this).setTitle(item.title).setItems(names.toArray(new String[0]), (d, n) -> { actions.get(n).run(); load(); }).show();
+    }
+}

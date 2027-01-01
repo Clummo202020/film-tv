@@ -43,8 +43,8 @@ public class HomeActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         look = new Look(this);
-        name = look.text(24, Look.WHITE, R.font.inter_bold);
-        look.place(name, 50, 868, 700, 40);
+        name = look.text(36, Look.RED, R.font.inter_bold);
+        look.place(name, 50, 226, 900, 50);
         below = look.text(24, Look.GREY, R.font.inter);
         look.place(below, 50, 982, 900, 36);
         for (int n = 0; n < PEEK; n++) {
@@ -222,11 +222,44 @@ public class HomeActivity extends Activity {
     }
 
     private void open(Item item) {
+        switch (item.action) {
+            case "tv": case "movie": startActivity(new Intent(this, ListActivity.class).putExtra("kind", item.action)); return;
+            case "search": ask(); return;
+            case "settings": settings(); return;
+            default:
+        }
         if (item.isShow()) startActivity(new Intent(this, ShowActivity.class).putExtra("id", item.id).putExtra("root", item.root));
         else PlayActivity.open(this, item);
     }
 
+    private void ask() {
+        EditText typed = new EditText(this);
+        typed.setSingleLine();
+        new AlertDialog.Builder(this).setTitle("Search your library").setView(typed).setPositiveButton("Search", (d, n) -> {
+            String query = typed.getText().toString().trim();
+            if (!query.isEmpty()) startActivity(new Intent(this, ListActivity.class).putExtra("query", query));
+        }).show();
+    }
+
+    private static final String[][] SETTINGS = {{"hide_watched", "Hide what I've watched"}, {"next_new_shows", "New shows in Next Episodes"}, {"matching", "Match the TV to each film's frame rate"}};
+
+    private void settings() {
+        Library library = Library.get();
+        String version = "";
+        try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { Log.w("FilmTV", e); }
+        String[] names = new String[SETTINGS.length + 1];
+        for (int n = 0; n < SETTINGS.length; n++) names[n] = SETTINGS[n][1] + ":   " + (library.setting(SETTINGS[n][0]) ? "On" : "Off");
+        names[SETTINGS.length] = "Scan for changes";
+        new AlertDialog.Builder(this).setTitle("Film & TV " + version).setItems(names, (d, n) -> {
+            if (n == SETTINGS.length) { scan(true); return; }
+            library.toggle(SETTINGS[n][0]);
+            load();
+            settings();
+        }).show();
+    }
+
     private void menu(Item item) {
+        if (!item.action.isEmpty()) { open(item); return; }
         List<String> names = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
         History history = Library.get().history;

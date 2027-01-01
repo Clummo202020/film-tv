@@ -41,9 +41,10 @@ final class Library {
     static Item playing;  // handed to the player
 
     final History history;
+    private final SharedPreferences settings;
     private volatile JSONObject data;
 
-    private Library(Context context, JSONObject data) { history = new History(context.getApplicationContext()); this.data = data; }
+    private Library(Context context, JSONObject data) { history = new History(context.getApplicationContext()); this.data = data; settings = context.getSharedPreferences("settings", Context.MODE_PRIVATE); }
 
     /** Opens the library, taking in a new copy from Kodi if there is one. Null if there never was one. Slow: not for the main thread. */
     static synchronized Library open(Context context) throws IOException, JSONException {
@@ -105,7 +106,54 @@ final class Library {
             if (!again && files("movie", section.optString(0)).size() <= files("tv", section.optString(0)).size()) continue;  // shows are in Next Episodes
             if (again == (pass == 1)) add(rows, section.optString(1), section(section.optString(0), again, seen));
         }
+        rows.add(new Row("More", more()));
         return rows;
+    }
+
+    /** What is on or off: as chosen in this app, or else as it was in Kodi. */
+    boolean setting(String name) { return settings.getBoolean(name, data.optBoolean(name, true)); }
+    void toggle(String name) { settings.edit().putBoolean(name, !setting(name)).apply(); }
+
+    private List<Item> more() {
+        List<Item> shows = all("tv"), films = all("movie"), items = new ArrayList<>();
+        Item art = shows.isEmpty() ? null : shows.get((int) (Math.random() * shows.size())), other = films.isEmpty() ? null : films.get((int) (Math.random() * films.size()));
+        if (!shows.isEmpty()) items.add(tile("tv", "All TV Shows", count(shows.size(), "show"), "Every show you have, from A to Z, whether you have watched it or not. Left and Right jump to another letter.", art));
+        if (!films.isEmpty()) items.add(tile("movie", "All Movies", count(films.size(), "movie"), "Every film you have, from A to Z, whether you have watched it or not. Left and Right jump to another letter.", other));
+        items.add(tile("search", "Search", "Films and shows", "Find something in your own library by its name.", other != null ? other : art));
+        items.add(tile("settings", "Settings", "", "What the home screen shows, and how films are played.", art != null ? art : other));
+        return items;
+    }
+
+    private static Item tile(String action, String title, String heading, String plot, Item art) {
+        Item item = new Item();
+        item.action = action; item.title = title; item.heading = heading; item.plot = plot;
+        if (art != null) { item.fanart = art.fanart; item.poster = art.poster; }
+        return item;
+    }
+
+    /** Every show or film, whichever folder it is in. */
+    List<Item> all(String kind) {
+        Map<String, History.Row> seen = history.rows();
+        List<Item> items = new ArrayList<>();
+        Set<String> had = new HashSet<>();
+        if (kind.equals("tv")) for (Map.Entry<String, List<File1>> show : shows(null).entrySet()) items.add(show(show.getKey(), show.getValue(), null, seen));
+        else for (File1 file : files("movie", null)) if (had.add(file.id)) items.add(film(file, seen));
+        items.sort(Comparator.comparing(item -> order(item.title)));
+        return items;
+    }
+
+    /** Shows and films with words that begin with each of the words asked for. */
+    List<Item> search(String query) {
+        List<Item> all = all("tv"), found = new ArrayList<>();
+        all.addAll(all("movie"));
+        for (Item item : all) {
+            String words = " " + words(item.title);
+            boolean has = !words(query).isEmpty();
+            for (String word : words(query).split(" ")) has &= words.contains(" " + word);
+            if (has) found.add(item);
+        }
+        found.sort(Comparator.comparing(item -> order(item.title)));
+        return found;
     }
 
     private static void add(List<Row> rows, String name, List<Item> items) { if (!items.isEmpty()) rows.add(new Row(name, items)); }
@@ -148,7 +196,7 @@ final class Library {
     }
 
     private List<Item> section(String root, boolean again, Map<String, History.Row> seen) {
-        boolean hide = data.optBoolean("hide_watched", true) && !again;
+        boolean hide = setting("hide_watched") && !again;
         List<Item> items = new ArrayList<>();
         for (File1 file : files("movie", root)) {
             Item item = film(file, seen);
@@ -198,7 +246,7 @@ final class Library {
                     if (next == null && f.season != DATED && (f.season > last[0] || f.season == last[0] && episode > last[1])) next = f;
                 }
                 for (File1 f : files) if (next == null && f.season == DATED && f.episodes.get(0) > dated[1]) next = f;
-            } else if (data.optBoolean("next_new_shows", true)) {
+            } else if (setting("next_new_shows")) {
                 for (File1 f : files) if (next == null && !again.contains(f.entry.optString("root"))) next = f;
             }
             if (next == null || hidden != null && hidden.has(show.getKey()) && hidden.optDouble(show.getKey(), 0) >= updated) continue;
@@ -324,10 +372,13 @@ final class Library {
         return day("20" + t.substring(0, 2) + "-" + t.substring(2, 4) + "-" + t.substring(4, 6)) + ", " + t.substring(6, 8) + ":" + t.substring(8);
     }
 
+    private static String words(String text) {
+        return Normalizer.normalize(text, Normalizer.Form.NFKD).toLowerCase(Locale.UK).replace("&", " and ").replaceAll("\\p{M}|['\u2019]", "").replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+    }
+
     /** A title to sort by: without The, A or An, and with Film 2 before Film 10. */
     static String order(String title) {
-        String text = Normalizer.normalize(title, Normalizer.Form.NFKD).toLowerCase(Locale.UK).replace("&", " and ").replaceAll("\\p{M}|['\u2019]", "").replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
-        text = text.replaceFirst("^(the|an?) (?=.)", "");
+        String text = words(title).replaceFirst("^(the|an?) (?=.)", "");
         StringBuilder padded = new StringBuilder();
         for (String word : text.split(" ")) padded.append(word.matches("\\d{1,9}") ? String.format(Locale.UK, "%010d", Integer.parseInt(word)) : word).append(' ');
         return padded.toString();
