@@ -30,7 +30,7 @@ import java.util.Set;
 final class Watch implements Player.Listener {
     interface Told { void trouble(String words); }
 
-    private static final int STALLED = 8000;
+    private static final int STALLED = 8000, STUCK = 2500;  // without anything coming, and with plenty here but not playing
     private final Context context;
     private final PlayerView view;
     private final Told told;
@@ -81,15 +81,15 @@ final class Watch implements Player.Listener {
         player.prepare();
         player.play();
         waiting = SystemClock.elapsedRealtime();
-        later.postDelayed(check, 2000);
+        later.postDelayed(check, 1000);
     }
 
     private final Runnable check = new Runnable() {
         @Override public void run() {
             if (player == null) return;
             if (player.getPlaybackState() != Player.STATE_BUFFERING) waiting = SystemClock.elapsedRealtime();
-            else if (SystemClock.elapsedRealtime() - waiting > STALLED) { again("nothing coming, at " + player.getCurrentPosition() + " with up to " + player.getBufferedPosition() + counted("picture", player.getVideoDecoderCounters()) + counted("sound", player.getAudioDecoderCounters())); return; }
-            later.postDelayed(this, 2000);
+            else if (SystemClock.elapsedRealtime() - waiting > (player.getBufferedPosition() - player.getCurrentPosition() > 4000 ? STUCK : STALLED)) { again("nothing coming, at " + player.getCurrentPosition() + " with up to " + player.getBufferedPosition() + counted("picture", player.getVideoDecoderCounters()) + counted("sound", player.getAudioDecoderCounters())); return; }
+            later.postDelayed(this, 1000);
         }
     };
 
@@ -121,6 +121,6 @@ final class Watch implements Player.Listener {
 
     @Override public void onRenderedFirstFrame() {
         Log.i("LiveTV", "playing after " + (SystemClock.elapsedRealtime() - waiting) + " ms");
-        later.postDelayed(() -> tries = 0, 20000);
+        later.postDelayed(() -> tries = 0, 10000);
     }
 }
