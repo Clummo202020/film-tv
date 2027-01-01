@@ -15,19 +15,18 @@ import java.util.Locale;
 @OptIn(markerClass = UnstableApi.class)
 final class Offset {
     static final int STEP = 25, MOST = 500;
-    private volatile int ms;  // above 0 is later
+    private volatile int ms;  // above 0 is later; each playing starts at 0
     private volatile long heard, heardAt;
     private volatile int lead;
     private final Context context;
 
     Offset(Context context) {
         this.context = context;
-        ms = context.getSharedPreferences("settings", Context.MODE_PRIVATE).getInt("audio_offset", 0);
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().remove("audio_offset").apply();  // 0.21 kept it
     }
 
     void move(int way) {
         ms = Math.max(-MOST, Math.min(MOST, ms + way * STEP));
-        context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putInt("audio_offset", ms).apply();
     }
 
     static String words(int ms) { return ms == 0 ? "0 ms" : (ms > 0 ? "+" : "\u2212") + Math.abs(ms) + " ms"; }
