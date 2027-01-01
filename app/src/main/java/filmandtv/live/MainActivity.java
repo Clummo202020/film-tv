@@ -88,6 +88,14 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams corner = new FrameLayout.LayoutParams(-2, -2);
         corner.leftMargin = corner.topMargin = px(48);
         page.addView(details, corner);
+        TextView version = words(20, 1);  // while it is being built and tested
+        version.setText(version());
+        version.setTextColor(0xFFB8B8C2);
+        version.setShadowLayer(px(5), 0, px(1), 0xFF000000);
+        FrameLayout.LayoutParams top = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+        top.topMargin = px(12);
+        top.rightMargin = px(74);
+        page.addView(version, top);
         setContentView(page);
         full(false);
         new Thread(() -> {
@@ -345,10 +353,12 @@ public class MainActivity extends Activity {
         return host == null ? "Set" : host;
     }
 
+    private String version() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; }
+    }
+
     private void settings() {
-        String version = "";
-        try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { Log.w("LiveTV", e); }
-        new AlertDialog.Builder(this).setTitle("Live TV " + version).setItems(new String[] {"Playlist 1:   " + site(lists.link(0)), "Playlist 2:   " + site(lists.link(1)), "Match the TV to the picture:   " + (setting("matching", true) ? "On" : "Off"), "Refresh the channels and guide"}, (d, n) -> {
+        new AlertDialog.Builder(this).setTitle("Live TV " + version()).setItems(new String[] {"Playlist 1:   " + site(lists.link(0)), "Playlist 2:   " + site(lists.link(1)), "Match the TV to the picture:   " + (setting("matching", true) ? "On" : "Off"), "Refresh the channels and guide"}, (d, n) -> {
             if (n < 2) { setup(n); return; }
             if (n == 2) { flip("matching", true); say(setting("matching", true) ? "The TV will match each channel" : "The TV will stay as it is"); return; }
             say("Refreshing");
