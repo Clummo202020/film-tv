@@ -168,7 +168,7 @@ public class HomeActivity extends Activity {
             }
             List<Library.Row> ready = found;
             String say = problem;
-            runOnUiThread(() -> { opening = false; if (!isDestroyed()) { use(ready, say); if (!paused && !Scanner.isBusy()) scan(false); if (!paused && Library.get() != null) Tube.get(this).refresh(this, false, this::load); if (!paused && Library.get() != null) { tech(); Backup.daily(getApplicationContext()); } if (!paused && Library.get() == null && !offered) { offered = true; Backup.restore(this, true); } } });
+            runOnUiThread(() -> { opening = false; if (!isDestroyed()) { use(ready, say); if (!paused && !Scanner.isBusy()) scan(false); if (!paused && Library.get() != null) Tube.get(this).refresh(this, false, this::load); if (!paused && Library.get() != null) { tech(); Backup.daily(getApplicationContext()); NewSeasons.daily(this); } if (!paused && Library.get() == null && !offered) { offered = true; Backup.restore(this, true); } } });
         }).start();
     }
 
@@ -288,7 +288,7 @@ public class HomeActivity extends Activity {
         }).show();
     }
 
-    private static final String[][] SETTINGS = {{"hide_watched", "Hide what I've watched"}, {"next_new_shows", "New shows in Next Episodes"}, {"skip_popup", "Offer to skip intros and recaps"}, {"credits_note", "Mention scenes after the credits"}, {"os_auto", "Find missing subtitles"}, {"matching", "Match the TV to each film's frame rate"}};
+    private static final String[][] SETTINGS = {{"hide_watched", "Hide what I've watched"}, {"next_new_shows", "New shows in Next Episodes"}, {"new_seasons", "Tell me about new seasons"}, {"skip_popup", "Offer to skip intros and recaps"}, {"credits_note", "Mention scenes after the credits"}, {"os_auto", "Find missing subtitles"}, {"matching", "Match the TV to each film's frame rate"}};
 
     /** Asks for the user's OpenSubtitles details, and tries them. */
     private void account() {
@@ -341,6 +341,8 @@ public class HomeActivity extends Activity {
             names.add(one[1] + ":   " + (library.setting(one[0]) ? "On" : "Off"));
             actions.add(() -> { library.toggle(one[0]); load(); settings(); });
         }
+        names.add("New seasons...");
+        actions.add(() -> NewSeasons.show(this));
         if (Tube.get(this).hasConcerts()) {
             String[] orders = {"playlist", "artist", "shuffled"}, called = {"As in the playlist", "By artist", "Shuffled each day"};
             int now = Math.max(0, java.util.Arrays.asList(orders).indexOf(held.getString("concerts_order", "playlist")));

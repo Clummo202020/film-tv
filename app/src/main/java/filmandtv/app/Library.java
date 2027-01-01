@@ -77,6 +77,13 @@ final class Library {
     /** [[folder, name, whether it is to watch again]] in the order of the home screen. */
     JSONArray sections() { return data.optJSONArray("sections") == null ? new JSONArray() : data.optJSONArray("sections"); }
 
+    /** The newest season in the files of each show. */
+    Map<String, Integer> newest() {
+        Map<String, Integer> found = new HashMap<>();
+        for (File1 file : files("tv", null)) if (file.season < DATED) found.merge(file.id, file.season, Math::max);
+        return found;
+    }
+
     /** What has been watched and is not in a folder of things to watch again. */
     List<Item> finished() {
         Set<String> again = new HashSet<>();

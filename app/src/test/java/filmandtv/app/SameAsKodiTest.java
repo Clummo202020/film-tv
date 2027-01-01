@@ -246,4 +246,21 @@ public class SameAsKodiTest {
         tracks.get(0).height = 1080;
         assertEquals("HD  Dolby Atmos", Tech.words(tracks, seen, true));
     }
+
+    private static History.Row row(int season, long episode, boolean watched) { History.Row row = new History.Row(); row.season = season; row.episode = episode; row.watched = watched; return row; }
+
+    @Test public void knowsWhenASeasonIsNew() throws Exception {
+        JSONObject show = new JSONObject("{\"title\":\"X\",\"seasons\":[[0,\"2020-01-01\",3],[1,\"2026-01-01\",2],[2,\"2027-01-05\",6],[3,\"\",0]]}");
+        List<History.Row> done = Arrays.asList(row(1, 1, true), row(1, 2, true)), part = Arrays.asList(row(1, 1, true), row(1, 2, false)), all = Arrays.asList(row(1, 2, true), row(2, 6, true), row(9999, 2601012100L, true));
+        NewSeasons.New next = NewSeasons.next("7", show, done, 1);
+        assertEquals("X 2 2027-01-05", next.title + " " + next.season + " " + next.date);
+        assertEquals(false, next.isOut(java.time.LocalDate.parse("2027-01-05")));
+        assertEquals(true, next.isOut(java.time.LocalDate.parse("2027-01-06")));
+        assertEquals("Season 2, coming on 5 Jan 2027", next.when(java.time.LocalDate.parse("2027-01-01")));
+        assertEquals("Season 2, out since 5 Jan 2027", next.when(java.time.LocalDate.parse("2027-02-01")));
+        assertEquals(null, NewSeasons.next("7", show, part, 1));  // not finished
+        assertEquals(null, NewSeasons.next("7", show, done, 2));  // it is on the drive already
+        assertEquals("Season 3, no date yet", NewSeasons.next("7", show, all, 0).when(java.time.LocalDate.parse("2027-02-01")));
+        assertEquals(null, NewSeasons.next("7", show, new ArrayList<>(), 0));
+    }
 }

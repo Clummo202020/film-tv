@@ -59,6 +59,7 @@ final class Backup {
             JSONObject held = new JSONObject();
             for (Map.Entry<String, ?> one : context.getSharedPreferences(name, Context.MODE_PRIVATE).getAll().entrySet()) {
                 if (one.getKey().matches("os_(token|until|host|as)")) continue;  // it logs in again
+                if (one.getValue() instanceof java.util.Set) { held.put(one.getKey(), new JSONArray().put("Set").put(new JSONArray((java.util.Set<?>) one.getValue()).toString())); continue; }
                 held.put(one.getKey(), new JSONArray().put(one.getValue().getClass().getSimpleName()).put(String.valueOf(one.getValue())));
             }
             all.put(name, held);
@@ -183,6 +184,12 @@ final class Backup {
                 case "Integer": edit.putInt(name, Integer.parseInt(value)); break;
                 case "Long": edit.putLong(name, Long.parseLong(value)); break;
                 case "Float": edit.putFloat(name, Float.parseFloat(value)); break;
+                case "Set":
+                    java.util.Set<String> all = new java.util.HashSet<>();
+                    JSONArray words = new JSONArray(value);
+                    for (int n = 0; n < words.length(); n++) all.add(words.getString(n));
+                    edit.putStringSet(name, all);
+                    break;
                 default: edit.putString(name, value);
             }
         }
