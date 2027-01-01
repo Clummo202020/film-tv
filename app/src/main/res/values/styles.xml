@@ -3,4 +3,39 @@
     <item name="android:colorAccent">#E0263F</item>
     <item name="android:fontFamily">@font/inter</item>
     <item name="android:windowFullscreen">true</item>
+    <item name="android:alertDialogTheme">@style/Box</item>
+</style>
+<!-- every menu and question -->
+<style name="Box" parent="@android:style/Theme.Material.Dialog.Alert">
+    <item name="android:windowBackground">@drawable/box</item>
+    <item name="android:colorAccent">#F0364E</item>
+    <item name="android:fontFamily">@font/inter</item>
+    <item name="android:textColorPrimary">#E8E8EC</item>
+    <item name="android:textColorAlertDialogListItem">#E8E8EC</item>
+    <item name="android:windowTitleStyle">@style/BoxTitle</item>
+    <item name="android:listChoiceBackgroundIndicator">@drawable/box_row</item>
+    <item name="android:listViewStyle">@style/BoxList</item>
+    <item name="android:buttonBarButtonStyle">@style/BoxButton</item>
+    <item name="android:buttonBarPositiveButtonStyle">@style/BoxButton</item>
+    <item name="android:buttonBarNegativeButtonStyle">@style/BoxButton</item>
+    <item name="android:backgroundDimAmount">0.55</item>
+</style>
+<style name="BoxTitle" parent="@android:style/TextAppearance.Material.Title">
+    <item name="android:fontFamily">@font/inter_bold</item>
+    <item name="android:textColor">#F0364E</item>
+    <item name="android:textSize">18sp</item>
+    <item name="android:maxLines">1</item>
+    <item name="android:ellipsize">end</item>
+</style>
+<style name="BoxList" parent="@android:style/Widget.Material.ListView">
+    <item name="android:listSelector">@drawable/box_row</item>
+    <item name="android:divider">@null</item>
+    <item name="android:drawSelectorOnTop">false</item>
+</style>
+<style name="BoxButton" parent="@android:style/Widget.Material.Button.Borderless">
+    <item name="android:background">@drawable/box_button</item>
+    <item name="android:textColor">#FFFFFF</item>
+    <item name="android:textAllCaps">false</item>
+    <item name="android:fontFamily">@font/inter_semibold</item>
+    <item name="android:minWidth">96dp</item>
 </style></resources>
