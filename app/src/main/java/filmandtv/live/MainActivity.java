@@ -356,7 +356,7 @@ public class MainActivity extends Activity {
     private void elsewhere(Channel one, List<Channel> others) {
         Programme what = guide.now(one.id);
         String[] names = new String[others.size()];
-        for (int n = 0; n < names.length; n++) names[n] = others.get(n).name;
+        for (int n = 0; n < names.length; n++) names[n] = others.get(n).slot ? others.get(n).group : others.get(n).name;  // an event has only its own name: say whose it is
         new AlertDialog.Builder(this).setTitle(what == null ? "Also showing on" : Words.split(what.title)[0] + " is also on").setItems(names, (d, n) -> {
             Channel chosen = others.get(n);
             group = chosen.group;
