@@ -18,13 +18,12 @@ a logcat -c
 a shell am start -n filmandtv.app/.HomeActivity; sleep 9; shot 01
 again() { a shell am force-stop filmandtv.app; a shell am start -n filmandtv.app/.HomeActivity; sleep 7; }
 a shell "cp /sdcard/Movies/film.mkv /sdcard/Movies/12-8.mkv; cp /sdcard/Movies/film.mkv /sdcard/Movies/24-27.mkv"
-# a film's background and its landscape picture, changed one at a time
-again; key DPAD_CENTER 1; key DPAD_UP 2; key DPAD_UP 2; key DPAD_UP 2; key DPAD_UP 2; shot 20; hold DPAD_CENTER 2; shot 21
-m() { hold DPAD_CENTER 2; for n in 1 2 3 4 5 6 7 8 9 10; do key DPAD_DOWN 0; done; sleep 1; for n in $(seq 1 $1); do key DPAD_UP 1; done; }
-key BACK 1; m 3; shot 22; key DPAD_CENTER 2; shot 23; key DPAD_CENTER 5; shot 24; key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_CENTER 5; shot 25
-m 3; key DPAD_CENTER 2; key DPAD_DOWN 1; key DPAD_CENTER 5; shot 26; for n in 1 2 3; do key DPAD_DOWN 1; done; key DPAD_CENTER 5; shot 27; key DPAD_RIGHT 2; key DPAD_LEFT 2; shot 28
-m 3; key DPAD_CENTER 2; key DPAD_DOWN 1; key DPAD_CENTER 5; key DPAD_CENTER 6; shot 29
-m 3; key DPAD_CENTER 2; key DPAD_CENTER 5; key DPAD_CENTER 6; shot 30
+# the audio offset, later and earlier, as measured against the pictures
+again; key DPAD_UP 2; key DPAD_UP 2; key DPAD_UP 2; key DPAD_UP 2; key DPAD_RIGHT 2; key DPAD_CENTER 16; shot 20; hold DPAD_CENTER 2; for n in 1 2 3 4; do key DPAD_DOWN 0; done; key DPAD_CENTER 8; shot 21
+key DPAD_CENTER 1; for n in 1 2 3; do key DPAD_RIGHT 0; done; shot 22; key DPAD_CENTER 1; for n in 1 2 3 4 5 6 7 8; do key DPAD_RIGHT 0; done; shot 23
+key BACK 1; shot 24; key BACK 8; shot 25
+key DPAD_CENTER 1; for n in 1 2 3; do key DPAD_RIGHT 0; done; key DPAD_CENTER 1; for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do key DPAD_LEFT 0; done; key BACK 0; key BACK 8; shot 26
+key DPAD_RIGHT 9; shot 27; key BACK 3; key DPAD_CENTER 3; shot 28; key DPAD_CENTER 8; shot 29
 } 2>&1 | tee shots/steps.txt
 timeout 30 adb logcat -d -s FilmTV AndroidRuntime > shots/log.txt
 kill %1

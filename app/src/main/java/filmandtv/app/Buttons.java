@@ -12,20 +12,20 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** Pause, Play and Stop, for the menu over a film. */
+/** Pause, Play, Stop and the audio offset, for the menu over a film. */
 final class Buttons extends LinearLayout {
-    static final int PAUSE = 0, PLAY = 1, STOP = 2;
-    private static final String[] NAMES = {"Pause", "Play", "Stop"};
-    private final GradientDrawable[] backs = new GradientDrawable[3];
-    private final TextView[] words = new TextView[3];
-    private final Icon[] icons = new Icon[3];
+    static final int PAUSE = 0, PLAY = 1, STOP = 2, OFFSET = 3;
+    private static final String[] NAMES = {"Pause", "Play", "Stop", "Audio offset"};
+    private final GradientDrawable[] backs = new GradientDrawable[4];
+    private final TextView[] words = new TextView[4];
+    private final Icon[] icons = new Icon[4];
     private final float scale;
     private int at;
 
     Buttons(Activity activity) {
         super(activity);
         scale = activity.getResources().getDisplayMetrics().widthPixels / 1920f;
-        for (int n = 0; n < 3; n++) {
+        for (int n = 0; n < 4; n++) {
             LinearLayout one = new LinearLayout(activity);
             one.setGravity(Gravity.CENTER);
             backs[n] = new GradientDrawable();
@@ -40,7 +40,7 @@ final class Buttons extends LinearLayout {
             words[n].setIncludeFontPadding(false);
             words[n].setPadding(px(16), 0, 0, 0);
             one.addView(words[n]);
-            LayoutParams spot = new LayoutParams(px(190), px(72));
+            LayoutParams spot = new LayoutParams(px(n == OFFSET ? 290 : 190), px(72));
             spot.rightMargin = px(18);
             addView(one, spot);
         }
@@ -49,12 +49,13 @@ final class Buttons extends LinearLayout {
 
     private int px(float size) { return Math.round(size * scale); }
 
+    void name(int which, String name) { words[which].setText(name); }
     int chosen() { return at; }
-    void move(int by) { choose(Math.max(0, Math.min(2, at + by))); }
+    void move(int by) { choose(Math.max(0, Math.min(3, at + by))); }
 
     void choose(int which) {
         at = which;
-        for (int n = 0; n < 3; n++) {
+        for (int n = 0; n < 4; n++) {
             boolean now = n == at;
             backs[n].setColor(now ? Look.RED : 0x38FFFFFF);
             int colour = now ? 0xFFFFFFFF : Look.WHITE;
@@ -80,6 +81,9 @@ final class Buttons extends LinearLayout {
                 Path path = new Path();
                 path.moveTo(7, 3); path.lineTo(26, 15); path.lineTo(7, 27); path.close();
                 canvas.drawPath(path, paint);
+            } else if (which == OFFSET) {  // a sound wave
+                float[] tall = {5, 11, 7, 12, 4};
+                for (int n = 0; n < 5; n++) canvas.drawRoundRect(new RectF(2 + n * 6, 15 - tall[n], 4.5f + n * 6, 15 + tall[n]), 1.2f, 1.2f, paint);
             } else canvas.drawRoundRect(new RectF(5, 5, 25, 25), 2, 2, paint);
         }
     }

@@ -51,6 +51,8 @@ public class PlayActivity extends Activity implements AnalyticsListener {
     private Subs subs;
     private TextView hint, panel, name, line, times, left;
     private Buttons buttons;
+    private Offset offset;
+    private boolean tuning;  // Left and Right move the sound
     private android.widget.LinearLayout badges;
     private String badged = "";
     private volatile Badges.Seen seen;
@@ -185,6 +187,7 @@ public class PlayActivity extends Activity implements AnalyticsListener {
         }
         name.setText(item.title);
         line.setText(item.heading);
+        offset = new Offset(this);
         buttons = new Buttons(this);
         FrameLayout.LayoutParams spot = new FrameLayout.LayoutParams(-2, px(72));
         spot.leftMargin = px(70);
@@ -235,19 +238,25 @@ public class PlayActivity extends Activity implements AnalyticsListener {
         glance();
     }
 
-    private void closeMenu() { menu = false; controls.setVisibility(View.GONE); }
+    private void closeMenu() { menu = false; tune(false); controls.setVisibility(View.GONE); }
 
     private void press() {
         switch (buttons.chosen()) {
             case Buttons.PAUSE: player.pause(); buttons.choose(Buttons.PLAY); glance(); return;
             case Buttons.PLAY: player.play(); closeMenu(); return;
+            case Buttons.OFFSET: tune(!tuning); glance(); return;
             default: finish();
         }
     }
 
+    private void tune(boolean on) {
+        tuning = on;
+        buttons.name(Buttons.OFFSET, on ? "\u2039   " + offset.words() + "   \u203a" : "Audio offset");
+    }
+
     private void begin(PlayerView view, File film) {
         if (stopped) return;
-        DefaultRenderersFactory renderers = new DefaultRenderersFactory(this)
+        DefaultRenderersFactory renderers = offset.renderers()
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON).setEnableDecoderFallback(true);
         player = new ExoPlayer.Builder(this, renderers).setMediaSourceFactory(new DefaultMediaSourceFactory(DiskSource::new)).setAudioAttributes(Sound.FILM, true).build();
         player.addAnalyticsListener(this);
@@ -259,7 +268,7 @@ public class PlayActivity extends Activity implements AnalyticsListener {
         }
         player.setMediaItem(MediaItem.fromUri(Uri.fromFile(film)), getIntent().getLongExtra("start", 0));
         player.setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF);
-        if (!sure) player.setVideoFrameMetadataListener((time, release, format, media) -> measure(time));
+        player.setVideoFrameMetadataListener((time, release, format, media) -> { if (!sure) measure(time); offset.picture(time, release); });
         player.prepare();
         player.play();
         savedAt = SystemClock.elapsedRealtime();
@@ -428,7 +437,7 @@ public class PlayActivity extends Activity implements AnalyticsListener {
         controls.setVisibility(View.VISIBLE);
         draw();
         later.removeCallbacks(hideControls);
-        later.postDelayed(hideControls, menu ? 6000 : 3000);
+        later.postDelayed(hideControls, tuning ? 20000 : menu ? 6000 : 3000);
     }
 
     private void say(String what, int time) {
@@ -455,13 +464,14 @@ public class PlayActivity extends Activity implements AnalyticsListener {
                 else if (event.getAction() == KeyEvent.ACTION_UP && !held) { if (offer.getVisibility() == View.VISIBLE) takeOffer(); else if (menu) press(); else openMenu(); }
                 return true;
             case KeyEvent.KEYCODE_BACK:
+                if (press && tuning) { tune(false); glance(); closed = true; return true; }
                 if (press && menu) { closeMenu(); closed = true; return true; }
                 if (press && offer.getVisibility() == View.VISIBLE) { offer.setVisibility(View.GONE); closed = true; return true; }
                 if (closed && event.getAction() == KeyEvent.ACTION_UP) { closed = false; return true; }
                 return super.dispatchKeyEvent(event);
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: case KeyEvent.KEYCODE_MEDIA_PLAY: case KeyEvent.KEYCODE_MEDIA_PAUSE: if (press) pause(); return true;
-            case KeyEvent.KEYCODE_DPAD_RIGHT: if (press && menu) { buttons.move(1); glance(); } else if (press) click(1); return true;
-            case KeyEvent.KEYCODE_DPAD_LEFT: if (press && menu) { buttons.move(-1); glance(); } else if (press) click(-1); return true;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: if (tuning) shift(event, 1); else if (press && menu) { buttons.move(1); glance(); } else if (press) click(1); return true;
+            case KeyEvent.KEYCODE_DPAD_LEFT: if (tuning) shift(event, -1); else if (press && menu) { buttons.move(-1); glance(); } else if (press) click(-1); return true;
             case KeyEvent.KEYCODE_DPAD_UP: if (press && !menu) { say("+10 minutes", 1200); skip(600); } return true;
             case KeyEvent.KEYCODE_DPAD_DOWN: if (press && !menu) { say("\u221210 minutes", 1200); skip(-600); } return true;
             case KeyEvent.KEYCODE_MEDIA_REWIND: if (press) missed(); return true;
@@ -472,6 +482,13 @@ public class PlayActivity extends Activity implements AnalyticsListener {
     }
 
     private boolean held, closed;
+
+    private void shift(KeyEvent event, int way) {
+        if (event.getAction() != KeyEvent.ACTION_DOWN) return;
+        offset.move(way);
+        tune(true);
+        glance();
+    }
 
     /** What did they say? Gets full subtitles first if there are none. */
     private void missed() {
@@ -535,7 +552,7 @@ public class PlayActivity extends Activity implements AnalyticsListener {
 
     private void pause() {
         if (player.getPlayWhenReady()) player.pause(); else player.play();
-        if (menu) buttons.choose(player.getPlayWhenReady() ? Buttons.PAUSE : Buttons.PLAY);
+        if (menu && !tuning) buttons.choose(player.getPlayWhenReady() ? Buttons.PAUSE : Buttons.PLAY);
         glance();
     }
 
@@ -593,7 +610,7 @@ public class PlayActivity extends Activity implements AnalyticsListener {
         return new File(item.path).getName()
                 + "\n\nSound in the file:   " + (audio == null ? "..." : Sound.inFile(audio))
                 + "\nSent out as:   " + (output == null ? "..." : Sound.sent(output.encoding) + (Sound.decoded(output.encoding) ? ", " + Sound.layout(Sound.channels(output.channelConfig)) + ", decoded by " + decoder : ", untouched"))
-                + "\nSound tracks:   " + voices + "\nSound gaps:   " + gaps
+                + "\nSound tracks:   " + voices + "\nSound gaps:   " + gaps + "\nAudio offset:   " + offset.report()
                 + "\n\nPicture:   " + (video == null ? "..." : video.width + " x " + video.height + (String.valueOf(video.sampleMimeType).contains("dolby-vision") ? ", Dolby Vision" : ""))
                 + "\nFrame rate:   " + (rate == 0 ? "not known" : String.format(Locale.UK, "%.3f", rate)) + "\nTV:   " + FrameRate.now(this) + ",  " + tv + "\nFrames dropped:   " + dropped
                 + subs.report() + (problem.isEmpty() ? "" : "\n\nPROBLEM:   " + problem);
