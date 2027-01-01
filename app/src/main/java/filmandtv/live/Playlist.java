@@ -59,6 +59,8 @@ final class Playlist {
         return name.toLowerCase(java.util.Locale.ROOT).replaceAll("[\\[\\](){}|•*]", " ").replaceAll("(?<![\\p{L}\\p{N}+])(uhd|fhd|qhd|hd|sd|4k|8k|hevc|h\\.?26[45]|x26[45]|hdr|raw|vip|backup|back up|alt|alternative|\\d{3,4}[pi]|[256][05] ?fps)(?![\\p{L}\\p{N}])", " ").replaceAll("[\\s:_-]+$", "").replaceAll("\\s+", " ").trim();
     }
 
+    private static boolean ultra(Channel one) { return (one.name + " " + one.group).toLowerCase(java.util.Locale.ROOT).matches(".*(?<![\\p{L}\\p{N}])(4k|uhd|2160p?)(?![\\p{L}\\p{N}]).*"); }
+
     /** The streams of the same channel: the chosen one, then the others of its group that come after it, then the rest. */
     static List<Channel> copies(List<Channel> all, Channel one) {
         List<Channel> here = new ArrayList<>(), elsewhere = new ArrayList<>(), copies = new ArrayList<>();
@@ -74,6 +76,8 @@ final class Playlist {
         copies.addAll(here.subList(from, here.size()));
         copies.addAll(here.subList(0, from));
         copies.addAll(elsewhere);
+        boolean best = ultra(one);  // as good a picture first
+        copies.subList(1, copies.size()).sort(java.util.Comparator.comparing(each -> ultra(each) != best));
         return copies;
     }
 

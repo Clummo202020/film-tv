@@ -78,6 +78,9 @@ public class WordsTest {
         assertEquals("Sky Sports F1 (FHD)", Playlist.copies(all, all.get(1)).get(1).name);
         assertEquals("Sky Sports F1", Playlist.copies(all, all.get(1)).get(2).name);
         assertEquals("Sky Sports F1 4K", Playlist.copies(all, all.get(1)).get(3).name);
+        all.add(made("Sky Sports F1 UHD", "f1", "Sky"));
+        assertEquals("Sky Sports F1 UHD", Playlist.copies(all, all.get(3)).get(1).name);
+        assertEquals("Sky Sports F1", Playlist.copies(all, all.get(3)).get(2).name);
         assertEquals(1, Playlist.copies(all, all.get(4)).size());
         assertEquals(2, Playlist.copies(all, all.get(6)).size());
         assertEquals(1, Playlist.copies(all, all.get(9)).size());
