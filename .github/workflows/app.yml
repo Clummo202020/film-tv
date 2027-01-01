@@ -22,7 +22,8 @@ jobs:
           v=$(curl -sf https://repo1.maven.org/maven2/org/jellyfin/media3/media3-ffmpeg-decoder/maven-metadata.xml | grep -oP '(?<=<version>)[0-9.]+\+[0-9]+(?=</version>)' | sort -V | tail -1)
           [ -f ~/filmandtv.keystore ] || keytool -genkeypair -keystore ~/filmandtv.keystore -storepass android -keypass android -alias test -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Film and TV"
           keytool -list -keystore ~/filmandtv.keystore -storepass android | grep -i fingerprint
-          gradle -q testDebugUnitTest "-Pdecoder=$v" && echo "TESTS PASSED"
+          gradle -q testDebugUnitTest "-Pdecoder=$v"
+          echo "TESTS PASSED"
           gradle -q assembleDebug "-Pdecoder=$v"
           cp app/build/outputs/apk/debug/app-debug.apk filmandtv.apk
       - name: Make a library

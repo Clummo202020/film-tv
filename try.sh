@@ -16,7 +16,7 @@ for n in 1 2 3; do timeout 90 adb install --no-streaming -r -g filmandtv.apk && 
 a logcat -c
 a shell am start -n filmandtv.app/.HomeActivity; sleep 9; shot 01
 # a film and an episode arrive, one goes, and one is still arriving
-add "$L/New Movies/Silver.Lake.2022.1080p.WEB-DL.mkv"; add "$L/New TV/The Harbour Line S03E01 720p.mkv"; a shell "rm '$L/New Movies/Copper.Street.2021.mkv'"; a push new/short.mkv "$L/New Movies/Too.Soon.2020.mkv"
+add "$L/New Movies/Silver.Lake.2022.1080p.WEB-DL.mkv"; add "$L/New TV/The Harbour Line S03E01 720p.mkv"; a shell "rm '$L/New Movies/Copper.Street.2021.mkv'"; a push new/short.mkv "$L/New Movies/Too.Soon.2020.mkv"; a shell "touch '$L/New Movies/Too.Soon.2020.mkv'"
 hold DPAD_CENTER 2; shot 02
 for n in 1 2 3 4; do key DPAD_DOWN 1; done; shot 03; key DPAD_CENTER 4; shot 04; sleep 5
 key DPAD_DOWN 2; key DPAD_RIGHT 2; shot 05

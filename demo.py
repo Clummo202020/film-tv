@@ -20,7 +20,7 @@ films = [("21", "Copper Street", 2021, (80, 40, 20), (240, 190, 110)), ("22", "Q
 os.makedirs("new", exist_ok=True); subprocess.check_call("ffmpeg -v error -y -ss 0 -t 20 -i films/film.mkv -c copy new/short.mkv".split())
 LIB = "/sdcard/Library/"
 files, details, seasons = [], {}, {}
-def entry(kind, name, root, title, ident, **more): files.append(dict(kind=kind, path=D + "film.mkv", name=name, root=root, title=title, id=ident, **more))
+def entry(kind, name, root, title, ident, **more): files.append(dict(kind=kind, path=D + "%s-%d.mkv" % (ident, len(files)), name=name, root=root, title=title, id=ident, **more))
 for n, (i, t, a, b, logo) in enumerate(shows):
     details["tv:" + i] = dict(kind="tv", id=int(i), title=t, year=2020 + n, genres=["Drama", "Mystery"], rating=8.1 - n / 5, plot=SEA, **art(n, t, a, b, logo))
     for s in (1, 2):
