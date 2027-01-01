@@ -3,24 +3,28 @@ a() { timeout 60 adb "$@" || echo "FAILED: adb $*"; }
 shot() { timeout 30 adb exec-out screencap -p > shots/$1.png; }
 key() { a shell input keyevent "$1"; sleep "$2"; }
 hold() { a shell input keyevent --longpress "$1"; sleep "$2"; }
+add() { a push new/short.mkv "$1"; a shell "touch -d 2026-12-01T10:00:00 '$1'"; }
+python3 fake_tmdb.py & 
 {
 sleep 25
 a shell settings put global verifier_verify_adb_installs 0
+L=/sdcard/Library
+a shell "mkdir -p '$L/New Movies' '$L/New TV' /sdcard/Movies /sdcard/Download"
+a push films/. /sdcard/Movies/; a push filmandtv-copy.json /sdcard/Download/
+for f in Copper.Street.2021 Quiet.Orbit.2024 The.Last.Ferry.2019; do add "$L/New Movies/$f.mkv"; done
 for n in 1 2 3; do timeout 90 adb install --no-streaming -r -g filmandtv.apk && break; echo "install again"; sleep 10; done
 a logcat -c
-a shell am start -n filmandtv.app/.HomeActivity; sleep 6; shot 00
-a shell mkdir -p /sdcard/Movies /sdcard/Download; a push films/. /sdcard/Movies/; a push filmandtv-copy.json /sdcard/Download/
-key HOME 3; a shell am start -n filmandtv.app/.HomeActivity; sleep 8; shot 01
-key DPAD_RIGHT 3; shot 02
-key DPAD_DOWN 3; shot 03
-key DPAD_DOWN 3; shot 04
-key DPAD_CENTER 5; shot 05
-key DPAD_RIGHT 3; shot 06
-key BACK 2; key DPAD_UP 1; key DPAD_UP 2; key BACK 2; hold DPAD_CENTER 2; shot 07; key BACK 1
-key DPAD_CENTER 2; shot 08; key DPAD_CENTER 8; shot 09
-key DPAD_CENTER 1; shot 10; key DPAD_CENTER 1
-a shell input keyevent DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT; sleep 1; shot 11; sleep 5
-hold DPAD_CENTER 2; shot 12; key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_CENTER 3; shot 13
-key DPAD_UP 3; key DPAD_UP 4; shot 14
+a shell am start -n filmandtv.app/.HomeActivity; sleep 9; shot 01
+# a film and an episode arrive, one goes, and one is still arriving
+add "$L/New Movies/Silver.Lake.2022.1080p.WEB-DL.mkv"; add "$L/New TV/The Harbour Line S03E01 720p.mkv"; a shell "rm '$L/New Movies/Copper.Street.2021.mkv'"; a push new/short.mkv "$L/New Movies/Too.Soon.2020.mkv"
+hold DPAD_CENTER 2; shot 02
+for n in 1 2 3 4; do key DPAD_DOWN 1; done; shot 03; key DPAD_CENTER 4; shot 04; sleep 5
+key DPAD_DOWN 2; key DPAD_RIGHT 2; shot 05
+hold DPAD_CENTER 2; key DPAD_DOWN 1; shot 06; key DPAD_CENTER 2; shot 07; key ENTER 3; shot 08
+key DPAD_DOWN 1; key DPAD_CENTER 4; shot 09
+# the drive goes away: nothing may be lost
+a shell "mv $L /sdcard/Gone"; key HOME 2; a shell am force-stop filmandtv.app; a shell am start -n filmandtv.app/.HomeActivity; sleep 9; shot 10
+a shell "mv /sdcard/Gone $L"; key BACK 1
 } 2>&1 | tee shots/steps.txt
 timeout 30 adb logcat -d -s FilmTV AndroidRuntime > shots/log.txt
+kill %1

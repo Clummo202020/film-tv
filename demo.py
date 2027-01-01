@@ -17,17 +17,20 @@ subprocess.check_call("ffmpeg -v error -y -f lavfi -i testsrc2=s=1280x720:r=2400
 SEA = "A storm closes the harbour, and the last crew home finds that somebody has been keeping their log for them. Mara goes looking for answers on the mainland, while Tom is left to explain the missing boat to people who already seem to know what happened to it."
 shows = [("11", "The Harbour Line", (20, 60, 100), (225, 140, 80), True), ("12", "Night Circuit", (30, 10, 60), (210, 60, 140), True), ("13", "Fell & Moor", (30, 60, 30), (190, 200, 140), False)]
 films = [("21", "Copper Street", 2021, (80, 40, 20), (240, 190, 110)), ("22", "Quiet Orbit", 2024, (5, 10, 30), (90, 160, 220)), ("23", "The Last Ferry", 2019, (20, 30, 60), (150, 190, 210)), ("24", "Marsh House 10", 2023, (40, 50, 40), (170, 150, 120)), ("25", "Marsh House 2", 2015, (40, 40, 60), (120, 150, 170))]
+os.makedirs("new", exist_ok=True); subprocess.check_call("ffmpeg -v error -y -ss 0 -t 20 -i films/film.mkv -c copy new/short.mkv".split())
+LIB = "/sdcard/Library/"
 files, details, seasons = [], {}, {}
 def entry(kind, name, root, title, ident, **more): files.append(dict(kind=kind, path=D + "film.mkv", name=name, root=root, title=title, id=ident, **more))
 for n, (i, t, a, b, logo) in enumerate(shows):
     details["tv:" + i] = dict(kind="tv", id=int(i), title=t, year=2020 + n, genres=["Drama", "Mystery"], rating=8.1 - n / 5, plot=SEA, **art(n, t, a, b, logo))
     for s in (1, 2):
         seasons["%s:%d" % (i, s)] = [dict(number=e, title=("The one where it starts", "Low water", "Nobody asked", "What Tom saw")[e - 1], plot=SEA, date="2024-03-1%d" % e, minutes=45 + e, rating=7.5 + e / 10) for e in range(1, 5)]
-        for e in range(1, 5): entry("tv", "x", "/again/tv/" if i == "13" else "/new/tv/", t, i, season=s, episodes=[e])
+        for e in range(1, 5): entry("tv", "x", "/again/tv/" if i == "13" else "/old/tv/", t, i, season=s, episodes=[e])
 for n, (i, t, y, a, b) in enumerate(films):
     details["movie:" + i] = dict(kind="movie", id=int(i), title=t, year=y, genres=["Thriller", "Drama"], rating=7.2, minutes=118, certificate="15", plot=SEA, **art(n + 3, t, a, b, n != 1))
-    entry("movie", "x", "/again/films/" if n > 2 else "/new/films/", t, i, year=y)
+    entry("movie", "x", "/again/films/" if n > 2 else LIB + "New Movies/", t, i, year=y)
+    if n <= 2: files[-1].update(path=LIB + "New Movies/%s.%d.mkv" % (t.replace(" ", "."), y), name="x")
 row = lambda key, show, s, e, w, p, u: dict(key=key, show=show, season=s, episode=e, watched=w, position=p, total=1500 if p else 0, updated=u)
-json.dump(dict(made=1, files=files, details=details, seasons=seasons, hide_watched=True, next_new_shows=True, next_hidden={},
-    sections=[["/new/tv/", "TV Shows", False], ["/new/films/", "Movies", False], ["/again/tv/", "Watch Again - TV", True], ["/again/films/", "Watch Again - Movies", True]],
+json.dump(dict(made=1, tmdb_key="k", tmdb_base="http://10.0.2.2:8000", files=files, details=details, seasons=seasons, hide_watched=True, next_new_shows=True, next_hidden={},
+    sections=[["/old/tv/", "TV Shows", False], [LIB + "New TV/", "TV Shows", False], [LIB + "New Movies/", "Movies", False], ["/again/tv/", "Watch Again - TV", True], ["/again/films/", "Watch Again - Movies", True]],
     history=[row("tv:11:1:%d" % e, "11", 1, e, 1, 0, 1000 + e) for e in (1, 2, 3)] + [row("tv:12:1:1", "12", 1, 1, 0, 690, 2000), row("movie:23", "", 0, 0, 1, 0, 5)]), open("filmandtv-copy.json", "w"))

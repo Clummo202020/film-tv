@@ -73,6 +73,21 @@ final class History extends SQLiteOpenHelper {
         return taken;
     }
 
+    /** Carries over what was watched when files turn out to be another title. */
+    void rename(String kind, String from, String to) {
+        if (from.equals(to)) return;
+        for (Row row : rows().values()) {
+            if (!row.key.equals(kind + ":" + from) && !row.key.startsWith(kind + ":" + from + ":")) continue;
+            move(row.key, kind + ":" + to + row.key.substring(kind.length() + 1 + from.length()), row.season, row.episode);
+            getWritableDatabase().execSQL("UPDATE watch SET show = ? WHERE show = ?", new Object[] {to, from});
+        }
+    }
+
+    /** Keeps what was watched of one thing under another name, unless that has its own history. */
+    void move(String from, String to, int season, long episode) {
+        getWritableDatabase().execSQL("UPDATE OR IGNORE watch SET key = ?, season = ?, episode = ? WHERE key = ?", new Object[] {to, season, episode, from});
+    }
+
     void mark(Item item, boolean watched) {
         SQLiteDatabase db = getWritableDatabase();
         for (int n = 0; n < item.keys.size(); n++) {

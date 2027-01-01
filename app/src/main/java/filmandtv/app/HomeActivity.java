@@ -7,11 +7,13 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Outline;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewOutlineProvider;
+import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.TextClock;
 import android.widget.TextView;
@@ -21,17 +23,22 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.json.JSONObject;
 
 /** The home screen: rows of films and shows, one full screen picture at a time. */
 public class HomeActivity extends Activity {
     private static final int PEEK = 8;
+    private static final long EVERY = 600_000, SOON = 150_000;
     private Look look;
     private List<Library.Row> rows = new ArrayList<>();
     private final Map<String, Integer> places = new HashMap<>();
     private int row;
-    private TextView name, place, below, message;
+    private TextView name, place, below, message, notice;
+    private boolean paused;
     private final ImageView[] posters = new ImageView[PEEK];
     private boolean opening;
+    private long looked;
+    private final Runnable look2 = () -> scan(false);
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -63,6 +70,18 @@ public class HomeActivity extends Activity {
         message = look.text(32, Look.WHITE, R.font.inter);
         message.setLineSpacing(0, 1.3f);
         look.place(message, 50, 360, 1200, -2);
+        notice = look.text(26, Look.WHITE, R.font.inter);
+        android.graphics.drawable.GradientDrawable box = new android.graphics.drawable.GradientDrawable();
+        box.setColor(0xD0101014);
+        box.setCornerRadius(look.px(16));
+        notice.setBackground(box);
+        notice.setPadding(look.px(30), look.px(20), look.px(30), look.px(20));
+        notice.setLineSpacing(0, 1.25f);
+        notice.setMaxWidth(look.px(900));
+        notice.setVisibility(View.GONE);
+        android.widget.FrameLayout.LayoutParams corner = new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+        corner.setMargins(0, look.px(100), look.px(50), 0);
+        look.page.addView(notice, corner);
         look.page.setClipChildren(true);
         setContentView(look.page);
         if (checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
@@ -71,7 +90,52 @@ public class HomeActivity extends Activity {
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) { load(); }
-    @Override protected void onResume() { super.onResume(); load(); }
+    @Override protected void onResume() { super.onResume(); paused = false; load(); }
+
+    @Override protected void onPause() { super.onPause(); paused = true; look.page.removeCallbacks(look2); }
+
+    /** Looks for new files: when it opens, every ten minutes while it is showing, and when asked. */
+    private void scan(boolean asked) {
+        look.page.removeCallbacks(look2);
+        if (Library.get() == null) return;
+        long since = SystemClock.elapsedRealtime() - looked;
+        if (!asked && looked > 0 && since < EVERY) { look.page.postDelayed(look2, EVERY - since); return; }
+        looked = SystemClock.elapsedRealtime();
+        if (asked) say("Looking for changes...");
+        new Thread(() -> {
+            Scanner.Result found = null;
+            try { found = Scanner.scan(getApplicationContext()); }
+            catch (Exception e) { Log.e("FilmTV", "scan", e); }
+            Scanner.Result result = found;
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                if (result == null) { if (asked) say("That didn't work. Try again in a moment."); return; }
+                if (result.changed) load();
+                if (asked || result.added > 0 || result.removed > 0) say(describe(result));
+                if (!paused) look.page.postDelayed(look2, result.growing > 0 ? SOON : EVERY);
+                if (result.growing > 0) looked = SystemClock.elapsedRealtime() - EVERY + SOON;  // it may be ready then
+            });
+        }).start();
+    }
+
+    private static String describe(Scanner.Result result) {
+        List<String> parts = new ArrayList<>();
+        if (result.added > 0) parts.add(result.added + " new");
+        if (result.removed > 0) parts.add(result.removed + " removed");
+        if (result.growing > 0) parts.add(result.growing + " still arriving");
+        String text = parts.isEmpty() ? "Nothing new" : String.join(", ", parts);
+        if (!result.titles.isEmpty()) text += "\n" + String.join(", ", result.titles.subList(0, Math.min(3, result.titles.size()))) + (result.titles.size() > 3 ? " and more" : "");
+        return result.problem.isEmpty() ? text : text + "\n" + result.problem;
+    }
+
+    private final Runnable quiet = () -> notice.setVisibility(View.GONE);
+
+    private void say(String text) {
+        notice.setText(text);
+        notice.setVisibility(View.VISIBLE);
+        look.page.removeCallbacks(quiet);
+        look.page.postDelayed(quiet, 5000);
+    }
 
     private void load() {
         if (opening) return;
@@ -95,7 +159,7 @@ public class HomeActivity extends Activity {
             }
             List<Library.Row> ready = found;
             String say = problem;
-            runOnUiThread(() -> { opening = false; if (!isDestroyed()) use(ready, say); });
+            runOnUiThread(() -> { opening = false; if (!isDestroyed()) { use(ready, say); if (!paused && !Scanner.isBusy()) scan(false); } });
         }).start();
     }
 
@@ -177,6 +241,46 @@ public class HomeActivity extends Activity {
             load();
         });
         if (item.percent > 0) { names.add("Clear progress"); actions.add(() -> { history.clear(item); load(); }); }
+        names.add("Fix match...");
+        actions.add(() -> fix(item));
+        names.add("Scan for changes");
+        actions.add(() -> scan(true));
         new AlertDialog.Builder(this).setTitle(item.title).setItems(names.toArray(new String[0]), (d, n) -> actions.get(n).run()).show();
+    }
+
+    /** Asks what a film or show really is. */
+    private void fix(Item item) {
+        EditText typed = new EditText(this);
+        typed.setText(item.title);
+        typed.setSingleLine();
+        typed.setSelectAllOnFocus(true);
+        new AlertDialog.Builder(this).setTitle("Search for the right title").setView(typed).setPositiveButton("Search", (d, n) -> results(item, typed.getText().toString().trim())).show();
+    }
+
+    private void results(Item item, String title) {
+        if (title.isEmpty()) return;
+        new Thread(() -> {
+            try {
+                List<JSONObject> found = Scanner.search(this, item.show.isEmpty() ? "movie" : "tv", title);
+                String[] names = new String[found.size()];
+                for (int n = 0; n < names.length; n++) names[n] = found.get(n).optString("title") + (found.get(n).optInt("year") > 0 ? "  (" + found.get(n).optInt("year") + ")" : "");
+                runOnUiThread(() -> {
+                    if (isDestroyed()) return;
+                    if (names.length == 0) { say("Nothing found for " + title); return; }
+                    new AlertDialog.Builder(this).setTitle("Which one is it?").setItems(names, (d, n) -> use(item, found.get(n).optString("id"))).show();
+                });
+            } catch (Exception e) { Log.e("FilmTV", "search", e); runOnUiThread(() -> say("TMDB could not be reached.")); }
+        }).start();
+    }
+
+    private void use(Item item, String id) {
+        say("Getting the details...");
+        new Thread(() -> {
+            boolean done = false;
+            try { done = Scanner.fix(getApplicationContext(), item, id); }
+            catch (Exception e) { Log.e("FilmTV", "fix", e); }
+            boolean good = done;
+            runOnUiThread(() -> { if (isDestroyed()) return; say(good ? "Done" : "That didn't work. Try again in a moment."); load(); });
+        }).start();
     }
 }

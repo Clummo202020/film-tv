@@ -1,6 +1,7 @@
 package filmandtv.app;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.util.Log;
 import java.io.File;
 import java.io.FileInputStream;
@@ -40,7 +41,7 @@ final class Library {
     static Item playing;  // handed to the player
 
     final History history;
-    private final JSONObject data;
+    private volatile JSONObject data;
 
     private Library(Context context, JSONObject data) { history = new History(context.getApplicationContext()); this.data = data; }
 
@@ -52,7 +53,11 @@ final class Library {
             byte[] all = read(copy);
             JSONObject data = new JSONObject(new String(all, StandardCharsets.UTF_8));
             data.getJSONArray("files");  // or it isn't one
-            try (FileOutputStream out = new FileOutputStream(own)) { out.write(all); }
+            SharedPreferences.Editor settings = context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit();
+            for (String name : new String[] {"tmdb_key", "region", "tmdb_base"}) if (!data.optString(name).isEmpty()) settings.putString(name, data.optString(name));
+            settings.apply();
+            data.remove("tmdb_key");
+            write(own, data);
             now = new Library(context, data);
             int taken = now.history.bring(data.optJSONArray("history") == null ? new JSONArray() : data.optJSONArray("history"));
             context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putLong("copied", copy.lastModified()).apply();
@@ -63,6 +68,22 @@ final class Library {
     }
 
     static synchronized Library get() { return now; }
+
+    /** A copy to work on. */
+    JSONObject copy() throws JSONException { return new JSONObject(data.toString()); }
+
+    /** Saves and uses what a scan has made of a copy. */
+    void replace(Context context, JSONObject made) {
+        try { write(new File(context.getFilesDir(), "library.json"), made); }
+        catch (IOException e) { Log.e("FilmTV", "could not save the library", e); }
+        data = made;
+    }
+
+    private static void write(File file, JSONObject data) throws IOException {
+        File part = new File(file.getPath() + ".part");
+        try (FileOutputStream out = new FileOutputStream(part)) { out.write(data.toString().getBytes(StandardCharsets.UTF_8)); out.getFD().sync(); }
+        if (!part.renameTo(file)) throw new IOException("could not replace " + file);
+    }
 
     private static byte[] read(File file) throws IOException {
         byte[] all = new byte[(int) file.length()];

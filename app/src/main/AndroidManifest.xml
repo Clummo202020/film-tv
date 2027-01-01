@@ -5,7 +5,7 @@
     <uses-feature android:name="android.software.leanback" android:required="false"/>
     <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
     <application android:label="Film &amp; TV" android:banner="@drawable/banner" android:icon="@mipmap/icon"
-        android:theme="@style/Dark" android:requestLegacyExternalStorage="true" android:allowBackup="false">
+        android:theme="@style/Dark" android:requestLegacyExternalStorage="true" android:allowBackup="false" android:networkSecurityConfig="@xml/network">
         <activity android:name=".HomeActivity" android:exported="true" android:launchMode="singleTask" android:configChanges="keyboard|keyboardHidden|navigation|screenSize|smallestScreenSize|screenLayout|uiMode|density">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
