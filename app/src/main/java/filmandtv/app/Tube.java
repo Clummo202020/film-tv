@@ -48,7 +48,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** The Concerts and Channels rows: what is in them, what has been done with them, and opening a video in SmartTube. */
+/** The Concerts and YouTube rows: what is in them, what has been done with them, and opening a video in SmartTube. */
 final class Tube {
     static final String CONCERT = "concert", VIDEO = "video", PAGE = "page:", RETRY = "retry";
     private static final String[] KEPT = {"concerts", "concert_artists", "concert_backgrounds", "concert_removed", "channels", "channel_marks"};
@@ -125,7 +125,7 @@ final class Tube {
         if (key().isEmpty() || rows.isEmpty()) return;
         List<Item> concerts = playlist().isEmpty() ? new ArrayList<>() : concerts(false), videos = videos();
         if (!concerts.isEmpty()) rows.add(rows.size() - 1, new Library.Row("Concerts", concerts));
-        if (!videos.isEmpty()) rows.add(rows.size() - 1, new Library.Row("Channels", videos));
+        if (!videos.isEmpty()) rows.add(rows.size() - 1, new Library.Row("YouTube", videos));
     }
 
     private static String join(String... parts) { return Library.join(parts); }
@@ -211,7 +211,7 @@ final class Tube {
         List<Item> items = new ArrayList<>();
         if (channels.isEmpty()) {
             if (held.optString("problem").isEmpty()) return items;
-            Item item = page("", "Channels", held.optString("problem"), held.optString("problem").contains("private") ? "On YouTube's website, go to Settings and then Privacy, and turn off Keep all my subscriptions private. Then select this to try again." : "Select this to try again.", "");
+            Item item = page("", "YouTube", held.optString("problem"), held.optString("problem").contains("private") ? "On YouTube's website, go to Settings and then Privacy, and turn off Keep all my subscriptions private. Then select this to try again." : "Select this to try again.", "");
             item.action = RETRY;
             items.add(item);
             return items;

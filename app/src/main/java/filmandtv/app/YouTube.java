@@ -354,16 +354,18 @@ final class YouTube {
 
     private List<JSONObject> subscriptions(String owner) throws IOException, JSONException {
         Map<String, JSONObject> found = new LinkedHashMap<>();
-        String page = "";
-        for (int n = 0; n < 40; n++) {
-            JSONObject reply = ask("subscriptions", "part", "snippet", "channelId", owner, "maxResults", "50", "order", "alphabetical", "pageToken", page);
-            for (JSONObject item : items(reply, "items")) {
-                JSONObject snippet = item.getJSONObject("snippet");
-                String id = snippet.getJSONObject("resourceId").getString("channelId");
-                found.put(id, new JSONObject().put("id", id).put("name", snippet.getString("title")).put("picture", picture(snippet)));
+        for (String order : new String[] {"alphabetical", "relevance"}) {  // YouTube can leave some out of one
+            String page = "";
+            for (int n = 0; n < 40; n++) {
+                JSONObject reply = ask("subscriptions", "part", "snippet", "channelId", owner, "maxResults", "50", "order", order, "pageToken", page);
+                for (JSONObject item : items(reply, "items")) {
+                    JSONObject snippet = item.getJSONObject("snippet");
+                    String id = snippet.getJSONObject("resourceId").getString("channelId");
+                    if (!found.containsKey(id)) found.put(id, new JSONObject().put("id", id).put("name", snippet.getString("title")).put("picture", picture(snippet)));
+                }
+                page = reply.optString("nextPageToken");
+                if (page.isEmpty()) break;
             }
-            page = reply.optString("nextPageToken");
-            if (page.isEmpty()) break;
         }
         List<JSONObject> all = new ArrayList<>(found.values());
         all.sort(Comparator.comparing(c -> c.optString("name").toLowerCase(Locale.ROOT)));
@@ -386,40 +388,45 @@ final class YouTube {
         });
     }
 
-    /** {video: when} of a channel, newest first. Notes in the channel whether Shorts may be among them. */
-    private Map<String, String> uploads(JSONObject channel, int count) throws IOException, JSONException {
-        for (String prefix : new String[] {"UULF", "UU"}) {  // the first is YouTube's list of a channel without its Shorts
-            boolean mixed = prefix.equals("UU");
-            if (channel.optBoolean("mixed") && !mixed) continue;
-            try {
-                Map<String, String> found = new LinkedHashMap<>();
-                JSONObject reply = ask("playlistItems", "part", "contentDetails", "maxResults", String.valueOf(count), "playlistId", prefix + channel.getString("id").substring(2));
-                channel.put("mixed", mixed);
-                for (JSONObject item : items(reply, "items")) if (!text(item.getJSONObject("contentDetails"), "videoPublishedAt").isEmpty()) found.put(item.getJSONObject("contentDetails").getString("videoId"), item.getJSONObject("contentDetails").getString("videoPublishedAt"));
-                return found;
-            } catch (FileNotFoundException e) { /* try the other */ }
-        }
-        return new LinkedHashMap<>();
+    /** {video: when} of a channel, newest first. Everything is in the list UU, with Shorts and streams. UULF has neither, and can be late. */
+    private Map<String, String> uploads(String list, String channel, int count) throws IOException, JSONException {
+        Map<String, String> found = new LinkedHashMap<>();
+        try {
+            for (JSONObject item : items(ask("playlistItems", "part", "contentDetails", "maxResults", String.valueOf(count), "playlistId", list + channel.substring(2)), "items"))
+                if (!text(item.getJSONObject("contentDetails"), "videoPublishedAt").isEmpty()) found.put(item.getJSONObject("contentDetails").getString("videoId"), item.getJSONObject("contentDetails").getString("videoPublishedAt"));
+        } catch (FileNotFoundException e) { /* it has none */ }
+        return found;
     }
 
-    /** {video: details} for those that can be watched now. Leaves out Shorts of the videos in mixed. */
-    private Map<String, JSONObject> details(Collection<String> ids, Set<String> mixed) throws IOException, JSONException {
+    /** {video: details} for those that can be watched now, without Shorts. Adds to shorts those that it is sure of. */
+    private Map<String, JSONObject> details(Collection<String> ids, Set<String> shorts) throws IOException, JSONException {
         Map<String, JSONObject> found = new LinkedHashMap<>();
-        for (List<String> some : fifties(new ArrayList<>(ids))) for (JSONObject video : items(ask("videos", "part", "snippet,contentDetails", "maxResults", "50", "id", String.join(",", some)), "items")) {
+        Map<String, Set<String>> proper = new HashMap<>();  // of each channel
+        List<String> wanted = new ArrayList<>(ids);
+        wanted.removeAll(shorts);
+        for (List<String> some : fifties(wanted)) for (JSONObject video : items(ask("videos", "part", "snippet,contentDetails", "maxResults", "50", "id", String.join(",", some)), "items")) {
             JSONObject snippet = video.getJSONObject("snippet");
-            String id = video.getString("id");
+            String id = video.getString("id"), channel = snippet.getString("channelId"), when = snippet.getString("publishedAt");
             int length = duration(video.getJSONObject("contentDetails").optString("duration"));
-            if (!snippet.optString("liveBroadcastContent", "none").equals("none") || length == 0 || mixed.contains(id) && length <= SHORT) continue;
-            found.put(id, new JSONObject().put("id", id).put("channel", snippet.getString("channelId")).put("name", snippet.getString("channelTitle")).put("title", snippet.getString("title"))
-                    .put("plot", summary(text(snippet, "description"))).put("length", length).put("when", snippet.getString("publishedAt")).put("picture", picture(snippet)));
+            if (!snippet.optString("liveBroadcastContent", "none").equals("none") || length == 0) continue;
+            if (length <= SHORT) {  // it may be a Short, or only a short video
+                try { if (!proper.containsKey(channel)) proper.put(channel, uploads("UULF", channel, 50).keySet()); }
+                catch (Refused e) { continue; }
+                if (!proper.get(channel).contains(id)) {
+                    if (when.compareTo(stamp(now - 86400)) < 0) shorts.add(id);
+                    continue;
+                }
+            }
+            found.put(id, new JSONObject().put("id", id).put("channel", channel).put("name", snippet.getString("channelTitle")).put("title", snippet.getString("title"))
+                    .put("plot", summary(text(snippet, "description"))).put("length", length).put("when", when).put("picture", picture(snippet)));
         }
         return found;
     }
 
     /** The last 50 videos of one channel, for its page. */
     List<JSONObject> latest(JSONObject channel) throws IOException, JSONException {
-        Set<String> listed = uploads(channel, 50).keySet();
-        Map<String, JSONObject> found = details(listed, channel.optBoolean("mixed") ? listed : new HashSet<>());
+        Set<String> listed = uploads("UU", channel.getString("id"), 50).keySet();
+        Map<String, JSONObject> found = details(listed, new HashSet<>());
         List<JSONObject> videos = new ArrayList<>();
         for (String id : listed) if (found.containsKey(id)) videos.add(found.get(id));
         return videos;
@@ -442,7 +449,6 @@ final class YouTube {
         Set<String> ours = new HashSet<>();
         for (JSONObject channel : channels) {
             String id = channel.getString("id");
-            channel.put("mixed", before.containsKey(id) && before.get(id).optBoolean("mixed"));
             if (hidden.contains(id)) continue;
             wanted.add(channel);
             ours.add(id);
@@ -451,21 +457,22 @@ final class YouTube {
         try { banners(wanted, before); }
         catch (IOException | JSONException e) { for (JSONObject channel : wanted) channel.put("banner", before.containsKey(channel.getString("id")) ? before.get(channel.getString("id")).optString("banner") : ""); }
         List<Map<String, String>> results = each(wanted, channel -> {
-            try { return uploads(channel, 15); } catch (Refused e) { return null; }  // one channel that can't be read must not stop the others
+            try { return uploads("UU", channel.getString("id"), 15); } catch (Refused e) { return null; }  // one channel that can't be read must not stop the others
         });
         TreeSet<String> keep = new TreeSet<>();
         for (JSONObject video : items(held, "videos")) if (ours.contains(video.getString("channel")) && !seen.contains(video.getString("id"))) keep.add(video.getString("id"));
         Map<String, List<String>> fresh = new HashMap<>();
-        Set<String> mixed = new HashSet<>();
+        Set<String> shorts = new TreeSet<>();
+        for (int n = 0; held.optJSONArray("shorts") != null && n < held.optJSONArray("shorts").length(); n++) shorts.add(held.getJSONArray("shorts").getString(n));
         for (int n = 0; n < wanted.size(); n++) {
             String id = wanted.get(n).getString("id"), start = starts.optString(id);
             List<String> latest = new ArrayList<>();
             if (results.get(n) != null) for (Map.Entry<String, String> one : results.get(n).entrySet()) if (one.getValue().compareTo(start.isEmpty() ? stamp(now - RECENT) : start) >= 0) latest.add(one.getKey());
             fresh.put(id, latest);
-            if (wanted.get(n).optBoolean("mixed")) mixed.addAll(latest);
             for (String video : latest) if (!seen.contains(video)) keep.add(video);
         }
-        Map<String, JSONObject> known = details(keep, mixed);
+        Map<String, JSONObject> known = details(keep, shorts);
+        shorts.retainAll(keep);
         for (int n = 0; n < wanted.size(); n++) {
             String id = wanted.get(n).getString("id");
             if (starts.has(id) || results.get(n) == null) continue;
@@ -477,7 +484,7 @@ final class YouTube {
         }
         List<JSONObject> videos = new ArrayList<>(known.values());
         videos.sort(Comparator.comparing((JSONObject v) -> v.optString("when"), Collections.reverseOrder()));
-        return new JSONObject().put("asked", asked).put("owner", owner).put("channels", new JSONArray(channels)).put("starts", starts).put("at", now).put("videos", new JSONArray(videos));
+        return new JSONObject().put("asked", asked).put("owner", owner).put("channels", new JSONArray(channels)).put("starts", starts).put("at", now).put("shorts", new JSONArray(shorts)).put("videos", new JSONArray(videos));
     }
 
     /** The row: newest first, without what has been marked since the last update. */

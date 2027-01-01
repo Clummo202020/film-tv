@@ -20,7 +20,7 @@ def tube(p, q):
     if what == "playlistItems":
         l = q["playlistId"][0]
         if l.startswith("PL"): return {"items": [{"snippet": {"title": t, "description": d, "resourceId": {"videoId": i}}} for i, t, d in GIGS]}
-        if l.startswith("UULF"): return {"items": [{"contentDetails": {"videoId": "%s%d" % (l[4], n), "videoPublishedAt": ago(n + ord(l[4]) - 97)}} for n in range(3)]}
+        if l.startswith("UU") and not l.startswith("UULF"): return {"items": [{"contentDetails": {"videoId": "%s%d" % (l[2], n), "videoPublishedAt": ago(n + ord(l[2]) - 97)}} for n in range(3)]}
     if what == "videos":
         ids = q["id"][0].split(",")
         if ids[0].startswith("g"): return {"items": [{"id": i, "contentDetails": {"duration": "PT1H22M"}} for i in ids]}
