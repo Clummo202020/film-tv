@@ -25,7 +25,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * Everything that the app knows, in a file on the drive with the films: the library, what has been watched, YouTube,
+ * Everything that the app knows, in a file on the Shield and another on the drive with the films: the library, what has been watched, YouTube,
  * chosen pictures, and the settings. The user asked for the keys and passwords to be in it, so it is private to them.
  */
 final class Backup {
@@ -70,26 +70,34 @@ final class Backup {
         return all.put("frames", pictures);
     }
 
-    /** Makes one, and keeps the one before. Returns what went wrong, or "". Slow: not for the main thread. */
+    /** Makes one on the Shield and one on the drive, each keeping the one before. Returns what to say. Slow: not for the main thread. */
     private static String make(Context context) {
         if (!busy.compareAndSet(false, true)) return "It is being done already.";
         try {
-            File drive = drive(Library.get().sections()), folder = new File(drive, FOLDER), now = new File(folder, NOW), before = new File(folder, BEFORE);
-            if (drive.list() == null) return "The drive is not connected.";
-            if (!folder.isDirectory() && !folder.mkdirs()) return "Android did not allow the app to write to the drive.";
             JSONObject all = everything(context);
-            File part = new File(folder, NOW + ".new");
-            Library.write(part, all);
-            if (new JSONObject(new String(Library.read(part), StandardCharsets.UTF_8)).getJSONObject("library").getJSONArray("files").length() != all.getJSONObject("library").getJSONArray("files").length()) return "The backup could not be read back.";
-            if (now.exists()) { if (before.exists() && !before.delete() || !now.renameTo(before)) Log.i("FilmTV", "backup: the one before was not kept"); }
-            if (!part.renameTo(now)) return "The backup could not be finished.";
-            context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putLong("backed_up", System.currentTimeMillis()).apply();
-            Log.i("FilmTV", "backup: " + now.length() / 1000 + " kB");
-            return "";
+            File own = new File("/storage/emulated/0"), drive = drive(Library.get().sections());
+            String here = put(all, own), there = drive.equals(own) ? here : put(all, drive);
+            if (here.isEmpty() || there.isEmpty()) context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putLong("backed_up", System.currentTimeMillis()).apply();
+            Log.i("FilmTV", "backup: Shield " + (here.isEmpty() ? "done" : here) + ", " + drive + " " + (there.isEmpty() ? "done" : there));
+            if (here.isEmpty() && there.isEmpty()) return drive.equals(own) ? "Backed up on the Shield" : "Backed up on the Shield and on the drive";
+            return here.isEmpty() ? "Backed up on the Shield only. " + there : there.isEmpty() ? "Backed up on the drive only. " + here : here;
         } catch (IOException | JSONException e) {
             Log.e("FilmTV", "backup", e);
-            return "The backup could not be written.";
+            return "The backup could not be made.";
         } finally { busy.set(false); }
+    }
+
+    /** Returns what went wrong, or "". */
+    private static String put(JSONObject all, File place) {
+        File folder = new File(place, FOLDER), now = new File(folder, NOW), before = new File(folder, BEFORE), part = new File(folder, NOW + ".new");
+        if (place.list() == null) return "The drive is not connected.";
+        if (!folder.isDirectory() && !folder.mkdirs()) return "Android did not allow the app to write there.";
+        try {
+            Library.write(part, all);
+            if (new JSONObject(new String(Library.read(part), StandardCharsets.UTF_8)).getJSONObject("library").getJSONArray("files").length() != all.getJSONObject("library").getJSONArray("files").length()) return "The backup could not be read back.";
+        } catch (IOException | JSONException e) { Log.e("FilmTV", "backup", e); return "The backup could not be written."; }
+        if (now.exists() && (before.exists() && !before.delete() || !now.renameTo(before))) Log.i("FilmTV", "backup: the one before was not kept");
+        return part.renameTo(now) ? "" : "The backup could not be finished.";
     }
 
     /** When the last one was made, for Settings. */
@@ -101,13 +109,13 @@ final class Backup {
     /** Once a day, by itself. */
     static void daily(Context context) {
         if (System.currentTimeMillis() - context.getSharedPreferences("settings", Context.MODE_PRIVATE).getLong("backed_up", 0) < DAY) return;
-        new Thread(() -> { String said = make(context); if (!said.isEmpty()) Log.i("FilmTV", "backup: " + said); }).start();
+        new Thread(() -> make(context)).start();
     }
 
     static void ask(Activity on) {
         new Thread(() -> {
             String said = make(on.getApplicationContext());
-            on.runOnUiThread(() -> { if (!on.isDestroyed()) Toast.makeText(on, said.isEmpty() ? "Backed up, in the folder " + FOLDER : said, Toast.LENGTH_LONG).show(); });
+            on.runOnUiThread(() -> { if (!on.isDestroyed()) Toast.makeText(on, said, Toast.LENGTH_LONG).show(); });
         }).start();
     }
 
@@ -140,7 +148,7 @@ final class Backup {
         new Thread(() -> {
             List<File> all = found(on);
             String[] names = new String[all.size()];
-            for (int n = 0; n < names.length; n++) names[n] = when(all.get(n).lastModified());
+            for (int n = 0; n < names.length; n++) names[n] = when(all.get(n).lastModified()) + (all.get(n).getPath().startsWith("/storage/emulated/") ? "   (Shield)" : "   (drive)");
             on.runOnUiThread(() -> {
                 if (on.isDestroyed()) return;
                 if (names.length == 0) { if (!quiet) Toast.makeText(on, "There is no backup on the drives.", Toast.LENGTH_LONG).show(); return; }
