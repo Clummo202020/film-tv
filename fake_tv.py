@@ -1,12 +1,12 @@
 """A pretend provider: a playlist with real guide ids, and streams that never end."""
-import json, os, time, subprocess, sys, gzip, io, urllib.request, re
+import json, time, subprocess, sys, gzip, io, urllib.request, re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from PIL import Image, ImageDraw
 H = "http://10.0.2.2:8000"
 G = [("Sky Sports UK", [("Sky Sports Main Event", "UK.SkySportsMainEvent", "ts"), ("Sky Sports Premier League", "UK.SkySportsPremierLeague", "ts2"), ("Sky Sports Football", "UK.SkySportsFootball", "hls"), ("Sky Sports F1", "UK.SkySportsF1", "ts"), ("Sky Sports Cricket", "UK.SkySportsCricket", "ts"), ("Sky Sports Golf", "UK.SkySportsGolf", "ts"), ("Sky Sports Mix", "UK.SkySportsMix", "ts"), ("Sky Sports News", "UK.SkySportsNews", "ts"), ("Never Works", "UK.SkySportsPremierLeague", "broken")]),
      ("TNT Sports", [("TNT Sports %d" % n, "UK.TNTSports%d" % n, "broken" if n == 2 else "ts") for n in range(1, 6)] + [("TNT Sports 1 HD", "UK.TNTSports1", "cut"), ("TNT Sports 1 UHD", "UK.TNTSports1", "pause"), ("TNT Sports 1 FHD", "UK.TNTSports1", "broken"), ("TNT Sports 1 4K", "UK.TNTSports1", "ts2")]),
      ("UK Freeview", [("BBC One", "UK.BBCOne", "ts"), ("BBC Two", "UK.BBCTwo", "ts"), ("ITV1", "UK.ITV1", "ts"), ("No guide", "", "ts")])]
-KIND = {}; ASKED = 0
+KIND = {}
 def playlist():
     out = ["#EXTM3U"]; guides = {}
     for f in ("events_epg.xml", "football_epg.xml", "SPORT_epg.xml.gz", "USA_epg.xml.gz", "GENERAL_epg.xml.gz"):
@@ -35,9 +35,7 @@ class Do(BaseHTTPRequestHandler):
         p = self.path
         if p.startswith("/player_api.php"):
             if "username=andy&password=pass1" not in p: self.give(b'{"user_info":{"auth":0}}', "application/json"); return
-            global ASKED; ASKED += "streams" in p; C = API[1]
-            if os.path.exists("changed"): C = [dict(c, name=c["name"].replace(" v ", " versus ").replace("Visible", "New")) for c in C]
-            self.give(json.dumps(API[0] if "categories" in p else C).encode(), "application/json"); return
+            self.give(json.dumps(API[0] if "categories" in p else API[1]).encode(), "application/json"); return
         if p.startswith("/live/andy/pass1/"): n = int(p.split("/")[-1][:-3]); p = "/" + {"hls": "ts"}.get(KIND[n], KIND[n]) + "/%d" % n
         if p == "/my": self.send_response(302); self.send_header("Location", "/list.m3u"); self.end_headers()
         elif p == "/list.m3u": self.give(LIST, "audio/mpegurl")
