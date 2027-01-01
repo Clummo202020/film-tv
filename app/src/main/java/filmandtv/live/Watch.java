@@ -69,6 +69,8 @@ final class Watch implements AnalyticsListener {
         if (channel != null && channel.key.equals(one.key) && player != null) { channel = one; return; }
         channel = one;
         this.copies = copies;
+        openedAt = SystemClock.elapsedRealtime();
+        notice = 0;
         Set<String> poor = poor();  // those found to be below 1080 come last
         if (copies.size() > 2) copies.subList(1, copies.size()).sort(java.util.Comparator.comparing(each -> poor.contains(each.key)));
         at = moved = 0;
@@ -114,7 +116,7 @@ final class Watch implements AnalyticsListener {
     }
 
     private String reason = "", last = "none";
-    private long notice;  // when it was last said that another is being tried
+    private long openedAt, notice;  // when it was last said that another is being tried
 
     private static String plain(String why) {
         return (why.equals("asked for") ? "" : why.startsWith("waiting") ? "This stream keeps buffering.\n" : why.startsWith("nothing") || why.startsWith("stuck") || why.contains("ended") ? "This stream has stopped.\n"
@@ -185,6 +187,7 @@ final class Watch implements AnalyticsListener {
             long now = SystemClock.elapsedRealtime(), here = player.getBufferedPosition();
             if (player.getPlaybackState() != Player.STATE_BUFFERING) { waiting = began = now; furthest = here; }
             else {
+                if (!shown && now - openedAt > 2500 && notice == 0) { notice = 1; told.trouble("Connecting…"); }
                 boolean plenty = here - player.getCurrentPosition() > 4000;
                 if (!plenty && here > furthest + 200) { furthest = here; waiting = now; }  // filling up again: give it time
                 if (now - waiting > (plenty ? STUCK : shown ? STALLED : START) || now - began > 25000) {
@@ -230,7 +233,7 @@ final class Watch implements AnalyticsListener {
 
     /** The same stream again, or after that another. */
     private void again(String why) {
-        if (++tries > 3 && others()) { next(why); return; }
+        if (++tries > (why.endsWith("404") || why.endsWith("410") ? 1 : 3) && others()) { next(why); return; }  // not there at all, or perhaps only for now
         Log.i("LiveTV", "trying again (" + tries + "): " + why);
         later.removeCallbacksAndMessages(null);
         if (tries > 3) { told.trouble(BROKEN); if (!given) { given = true; told.failed(); } }
