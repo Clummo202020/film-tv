@@ -15,6 +15,7 @@ final class Item {
     final List<Long> episodes = new ArrayList<>();
     final List<String> keys = new ArrayList<>();  // in the history
     int percent;
+    double rating;  // of ten
     double position;  // seconds
     boolean watched;
 

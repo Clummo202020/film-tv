@@ -26,9 +26,9 @@ import java.util.List;
 import java.util.Map;
 import org.json.JSONObject;
 
-/** The home screen: rows of films and shows, one full screen picture at a time. */
+/** The home screen: what to watch next as a full screen picture, and a banner for each of the other rows. */
 public class HomeActivity extends Activity {
-    private static final int PEEK = 8;
+    private static final int PEEK = 6;
     private static final long EVERY = 600_000, SOON = 150_000;
     private Look look;
     private List<Library.Row> rows = new ArrayList<>();
@@ -37,6 +37,9 @@ public class HomeActivity extends Activity {
     private TextView name, below, message, notice;
     private boolean paused;
     private final ImageView[] posters = new ImageView[PEEK];
+    private static final String SPOTLIGHT = "Next Episodes";
+    private final Banner[] banners = new Banner[3];  // the one above, the one in use, and the one below
+    private android.widget.FrameLayout stage;  // they are on it, over the spotlight
     private boolean opening;
     private long looked;
     private final Runnable look2 = () -> scan(false);
@@ -56,7 +59,17 @@ public class HomeActivity extends Activity {
             posters[n].setOutlineProvider(new ViewOutlineProvider() {
                 @Override public void getOutline(View view, Outline outline) { outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), curve); }
             });
-            look.place(posters[n], 53 + n * 230, 1024, 202, 303);
+            look.place(posters[n], 50 + n * 352, 1024, 324, 184);
+        }
+        stage = new android.widget.FrameLayout(this);
+        stage.setBackgroundColor(android.graphics.Color.BLACK);
+        stage.setAlpha(0f);
+        look.page.addView(stage, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        for (int n = 0; n < 3; n++) {
+            banners[n] = new Banner(this);
+            stage.addView(banners[n], new android.widget.FrameLayout.LayoutParams(look.px(1920), look.px(Banner.HIGH)));
+            banners[n].setTranslationY(look.px(Banner.HIGH * (n - 1)));
+            banners[n].setVisibility(View.INVISIBLE);
         }
         TextClock clock = new TextClock(this);
         clock.setFormat12Hour("EEE d MMM  \u2022  h:mm a");
@@ -171,18 +184,51 @@ public class HomeActivity extends Activity {
         if (!rows.isEmpty()) show();
     }
 
-    private int at() { return Math.min(places.getOrDefault(rows.get(row).name, 0), rows.get(row).items.size() - 1); }
+    private int at() { return at(row); }
     private Item item() { return rows.get(row).items.get(at()); }
 
-    private void show() {
-        Library.Row now = rows.get(row), next = rows.get((row + 1) % rows.size());
+    private boolean spotlight(int n) { return rows.get(n).name.equals(SPOTLIGHT); }
+    private int after(int n, int by) { return ((n + by) % rows.size() + rows.size()) % rows.size(); }
+    private int at(int n) { return Math.min(places.getOrDefault(rows.get(n).name, 0), rows.get(n).items.size() - 1); }
+
+    private void show() { show(0); }
+
+    /** Shows the row in use. By is 1 after Down, -1 after Up, and 0 if it is the same row. */
+    private void show(int by) {
+        boolean spot = spotlight(row);
+        stage.animate().alpha(spot ? 0 : 1).setDuration(by == 0 ? 0 : 350);
+        if (spot) { spot(); return; }
+        int below = after(row, 1);
+        boolean more = rows.size() > 1 && !spotlight(below) && below > row;
+        boolean moving = by != 0 && stage.getAlpha() > 0.5f;
+        if (moving) {  // they all move up or down one, and the one that goes off comes back on at the other end
+            Banner spare = banners[by > 0 ? 0 : 2];
+            if (by > 0) { banners[0] = banners[1]; banners[1] = banners[2]; banners[2] = spare; }
+            else { banners[2] = banners[1]; banners[1] = banners[0]; banners[0] = spare; }
+            spare.animate().cancel();
+            spare.setTranslationY(look.px(Banner.HIGH * (by > 0 ? 2 : -2)));
+            if (by < 0) { banners[1].animate().cancel(); banners[1].setTranslationY(look.px(-Banner.HIGH)); }
+        }
+        banners[1].setVisibility(View.VISIBLE);
+        banners[1].show(rows.get(row), at(row), true, moving || by == 0);
+        banners[2].setVisibility(more ? View.VISIBLE : View.INVISIBLE);
+        if (more) banners[2].show(rows.get(below), at(below), false, moving);
+        for (int n = 0; n < 3; n++) {
+            int to = look.px(Banner.HIGH * (n - 1));
+            if (moving) banners[n].animate().translationY(to).setDuration(350).setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f));
+            else { banners[n].animate().cancel(); banners[n].setTranslationY(to); }
+        }
+    }
+
+    private void spot() {
+        Library.Row now = rows.get(row), next = rows.get(after(row, 1));
         look.show(item());
         name.setText(now.name);
         boolean more = rows.size() > 1;
         below.setText(more ? next.name : "");
         for (int n = 0; n < PEEK; n++) {
             posters[n].setImageDrawable(null);
-            if (more && n < next.items.size()) Look.ask(this, next.items.get(n).poster).into(posters[n]);
+            if (more && n < next.items.size()) Look.ask(this, next.items.get(n).fanart.replace("/w1280/", "/w780/")).into(posters[n]);
             else Glide.with(this).clear(posters[n]);
         }
     }
@@ -193,7 +239,7 @@ public class HomeActivity extends Activity {
         show();
     }
 
-    private void change(int by) { row = ((row + by) % rows.size() + rows.size()) % rows.size(); show(); }
+    private void change(int by) { row = after(row, by); show(by); }
 
     @Override public boolean onKeyDown(int code, KeyEvent event) {
         if (rows.isEmpty()) return super.onKeyDown(code, event);

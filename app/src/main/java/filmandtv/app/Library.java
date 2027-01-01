@@ -310,6 +310,7 @@ final class Library {
         item.fanart = picture(info.optString("fanart"), "w1280");
         item.poster = picture(info.optString("poster"), "w342");
         item.plot = info.optString("plot");
+        item.rating = info.optDouble("rating", 0);
         item.root = entry.optString("root");
         if (item.fanart.isEmpty()) item.fanart = item.poster.isEmpty() ? "frame:" + entry.optString("path") : item.poster;
         if (item.poster.isEmpty()) item.poster = item.fanart;
