@@ -81,7 +81,7 @@ final class Edits {
 
     static void artwork(Activity on, Item item, Runnable then) {
         String kind = item.show.isEmpty() ? "movie" : "tv", key = kind + ":" + item.id;
-        String[] names = {"Background", "Logo", "Poster"}, fields = {"fanart", "logo", "poster"}, groups = {"backdrops", "logos", "posters"}, sizes = {"w780", "w500", "w342"};
+        String[] names = {"Background", "Landscape picture", "Logo"}, fields = {"fanart", "card", "logo"}, groups = {"backdrops", "backdrops", "logos"}, sizes = {"w780", "w780", "w500"};
         new AlertDialog.Builder(on).setTitle("Change artwork").setItems(names, (d, n) -> {
             say(on, "Getting pictures...");
             List<String> paths = new ArrayList<>(), about = new ArrayList<>(), shown = new ArrayList<>();
@@ -90,7 +90,7 @@ final class Edits {
                 JSONArray all = raw.optJSONArray(groups[n]);
                 List<JSONObject> some = new ArrayList<>();
                 for (int i = 0; all != null && i < all.length() && some.size() < 60; i++) if (!all.optJSONObject(i).optString("file_path").endsWith(".svg")) some.add(all.optJSONObject(i));
-                some.sort(Comparator.comparing(one -> one.isNull("iso_639_1") != (n == 0)));  // a background is best without words, and the others with them
+                some.sort(Comparator.comparing(one -> one.isNull("iso_639_1") != (n < 2)));  // a background is best without words, and the others with them
                 paths.add(""); about.add("The usual one"); shown.add("");
                 for (JSONObject one : some) {
                     paths.add(one.optString("file_path"));
@@ -98,14 +98,22 @@ final class Edits {
                     shown.add(Library.picture(one.optString("file_path"), sizes[n]));
                 }
                 return some.isEmpty() ? "TMDB has no other pictures of that kind." : "";
-            }, () -> pictures(on, names[n], about, shown, n == 0, chosen -> work(on, () -> Scanner.edit(on, (data, tmdb) -> {
+            }, () -> pictures(on, names[n], about, shown, n < 2, chosen -> work(on, () -> Scanner.edit(on, (data, tmdb) -> {
                 JSONObject every = data.optJSONObject("artwork") == null ? new JSONObject() : data.getJSONObject("artwork"), mine = every.optJSONObject(key) == null ? new JSONObject() : every.getJSONObject(key);
                 JSONObject details = data.getJSONObject("details");
-                if (chosen > 0) details.getJSONObject(key).put(fields[n], paths.get(chosen));
+                if (chosen > 0) {
+                    JSONObject now = details.getJSONObject(key);
+                    if (n == 0 && now.optString("card").isEmpty() && !now.optString("fanart").isEmpty()) {  // the landscape picture stays as it was
+                        now.put("card", now.getString("fanart"));
+                        mine.put("card", now.getString("fanart"));
+                    }
+                    now.put(fields[n], paths.get(chosen));
+                }
                 else {
                     mine.remove(fields[n]);
                     JSONObject usual = tmdb.details(kind, item.id);
-                    for (String field : fields) if (mine.has(field)) usual.put(field, mine.get(field));
+                    if (n == 1 && mine.has("fanart")) mine.put("card", usual.optString("fanart"));
+                    for (String field : new String[] {"fanart", "card", "logo", "poster"}) if (mine.has(field)) usual.put(field, mine.get(field));
                     details.put(key, usual);
                 }
                 if (chosen > 0) mine.put(fields[n], paths.get(chosen));

@@ -347,6 +347,7 @@ final class Library {
         item.title = info.optString("title", entry.optString("title"));
         item.logo = picture(info.optString("logo"), "w500");
         item.fanart = picture(info.optString("fanart"), "w1280");
+        item.card = picture(info.optString("card"), "w780");
         item.poster = picture(info.optString("poster"), "w342");
         item.plot = info.optString("plot");
         item.recorded = entry.has("recorded");
@@ -355,7 +356,7 @@ final class Library {
         item.root = entry.optString("root");
         if (item.fanart.isEmpty()) item.fanart = item.poster.isEmpty() ? "frame:" + entry.optString("path") : item.poster;
         if (item.poster.isEmpty()) item.poster = item.fanart;
-        if (!entry.optString("picture").isEmpty() && new File(entry.optString("picture")).exists()) { item.spare = item.fanart; item.fanart = entry.optString("picture"); }  // chosen from the recording
+        if (!entry.optString("picture").isEmpty() && new File(entry.optString("picture")).exists()) { item.spare = item.fanart; item.fanart = entry.optString("picture"); item.card = ""; }  // chosen from the recording
     }
 
     private Item film(File1 file, Map<String, History.Row> seen) {

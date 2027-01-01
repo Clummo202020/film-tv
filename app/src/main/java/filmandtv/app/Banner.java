@@ -219,7 +219,7 @@ final class Banner extends FrameLayout {
                 place(this, all, 0, low - 6, across, 6);
                 place(this, done, 0, low - 6, Math.max(4, across * item.percent / 100), 6);
             }
-            Look.ask(activity, item.tile.isEmpty() ? item.fanart.replace("/w1280/", "/w780/") : item.tile).override(px(across), px(low)).into(picture);
+            Look.ask(activity, !item.tile.isEmpty() ? item.tile : !item.card.isEmpty() ? item.card : item.fanart.replace("/w1280/", "/w780/")).override(px(across), px(low)).into(picture);
             if (!item.logo.isEmpty() && item.tile.isEmpty()) {
                 words.setVisibility(INVISIBLE);
                 Glide.with(activity).load(item.logo).into(new com.bumptech.glide.request.target.DrawableImageViewTarget(mark) {

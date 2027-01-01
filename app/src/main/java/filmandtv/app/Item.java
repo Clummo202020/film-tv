@@ -11,6 +11,7 @@ final class Item {
     String imdb = "";
     String id = "", root;  // the show, or the film
     String action = "";  // for the last row: what it opens
+    String card = "";  // its landscape picture in a row, if that is not the background
     String tile = "", caption = "";  // its small picture and the words on that, if they are not the background and the title
     org.json.JSONObject video;  // on YouTube
     String show = "";  // empty for a film
