@@ -165,6 +165,18 @@ public class WordsTest {
         Names.tidy(other);
         assertEquals("STAN 04", other.name);
         assertTrue(Names.idle(other, false, false, 1798833600000L));
+        for (String each : new String[] {"AU | Oasis at Wembley", "US | LIVE | Oasis at Wembley", "LIVE EVENT 03 | Oasis at Wembley", "US (Live Event 3) | Oasis at Wembley", "Live Event 12: Oasis at Wembley", "Oasis at Wembley"}) {
+            Channel live = new Channel();
+            live.name = each;
+            live.group = "Live Events";
+            Names.tidy(live);
+            assertEquals("Oasis at Wembley", live.name);
+        }
+        Channel fight = new Channel();
+        fight.name = "AU | UFC 300: Main Card";
+        fight.group = "Live Events";
+        Names.tidy(fight);
+        assertEquals("UFC 300: Main Card", fight.name);
         Channel sky = new Channel();
         sky.name = "UK | Sky Sports F1";
         sky.id = "UK.SkySportsF1";
