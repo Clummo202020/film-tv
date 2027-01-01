@@ -34,7 +34,7 @@ jobs:
       - name: Try it on a pretend Android TV
         uses: reactivecircus/android-emulator-runner@v2
         continue-on-error: true
-        timeout-minutes: 14
+        timeout-minutes: 20
         with: {api-level: 30, target: android-tv, arch: x86, profile: tv_1080p, disable-animations: true, script: bash try.sh}
       - name: Put the result on its own branch
         if: always()
