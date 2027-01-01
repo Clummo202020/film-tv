@@ -150,4 +150,26 @@ public class WordsTest {
         assertFalse(idle("Sky Sports Main Event", false, false));
         assertFalse(idle("TNT Sports 1", true, false));
     }
+
+    @Test public void countryOnly() {
+        Channel one = new Channel();
+        one.name = "AU | Leeds United v Everton Premier League Matchweek 19 2026/2027";
+        one.id = "MSTAN49.au";
+        Names.tidy(one);
+        assertEquals("Leeds United v Everton Premier League Matchweek 19 2026/2027", one.name);
+        assertFalse(Names.idle(one, true, true, 1798833600000L));
+        assertTrue(Names.idle(one, true, false, 1798833600000L));
+        Channel other = new Channel();
+        other.name = "AU |";
+        other.id = "MSTAN04.au";
+        Names.tidy(other);
+        assertEquals("STAN 04", other.name);
+        assertTrue(Names.idle(other, false, false, 1798833600000L));
+        Channel sky = new Channel();
+        sky.name = "UK | Sky Sports F1";
+        sky.id = "UK.SkySportsF1";
+        Names.tidy(sky);
+        assertEquals("UK | Sky Sports F1", sky.name);
+        assertFalse(Names.idle(sky, true, false, 1798833600000L));
+    }
 }

@@ -17,6 +17,9 @@ final class Names {
             LABEL = Pattern.compile("^(?<label>[A-Za-z][A-Za-z+. ]{1,24}?\\s*\\d{1,3})\\s*(?:[:|]|\\s-\\s)\\s*(?<rest>.*)$"),
             // A vs B @ Dec 26 1:00 PM :NBA 01, :Viaplay IS 41
             AFTER = Pattern.compile("^(?<rest>.*?)\\s*(?:@\\s*[A-Z][a-z]{2}\\s+\\d{1,2}\\s+[\\d:]+\\s*(?:[AP]M)?\\s*)?:\\s*(?<label>[A-Za-z][A-Za-z+ ]*\\d{1,3})$"),
+            // the guide ids of places for events, where the name may be only AU | A v B
+            PLACE = Pattern.compile("(?i)^M?(?:Peacock|STAN|Paramount|TSN|SN|PPVEVENT|EPL|UEFA|NFL|NBA|NHL(?:LIVE)?|MLB|AppleMLS|ESPNPPV|CASOCCERPPV|MAXPPV|ARPPV|ViaplayIS|APPLETVF1PPV|PDC[a-z]+)\\d+\\..*"),
+            COUNTRY = Pattern.compile("^[A-Z]{2,4}\\s*[|:]\\s*(?<rest>.*)$"),
             BARE = Pattern.compile("(?i)^(?:ppv event|live event|pdc board|pdc event|mlb|nba|nfl|nhl|epl)\\s*\\d{1,3}$"),
             DATED = Pattern.compile("\\((\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d)\\)\\s*$"),
             EVENTS = Pattern.compile("(?i).*(event|ppv|epl|mlb|nba|nfl|nhl|mls|pdc|live|stan|peacock|paramount|tsn|sn\\+|board).*");
@@ -29,6 +32,7 @@ final class Names {
         one.name = name;
         Matcher m;
         if ((m = SLOT.matcher(name)).matches()) slot(one, m.group("rest"), m.group("a") != null ? m.group("a") : m.group("b") + " " + m.group("n"));
+        else if (PLACE.matcher(one.id).matches() && (m = COUNTRY.matcher(name)).matches()) slot(one, m.group("rest"), one.id.replaceFirst("\\..*$", "").replaceFirst("^M(?=[A-Z])", "").replaceFirst("(?<=\\D)(?=\\d+$)", " "));
         else if ((m = IDLE.matcher(name)).matches()) slot(one, "", m.group("slot").trim());
         else if ((m = STATUS.matcher(name)).matches()) { slot(one, m.group("rest"), name); if (name.matches("(?i)^end(ed)?\\s*\\|.*")) one.empty = true; }
         else if ((m = NUMBER.matcher(name)).matches()) slot(one, m.group("rest"), m.group("label") + " " + m.group("n"));
