@@ -28,6 +28,23 @@ public class ShowActivity extends Activity {
     private List<Item> all = new ArrayList<>();
     private List<Integer> seasons = new ArrayList<>();
     private int season = -1;
+    private java.util.Map<Integer, String> backgrounds;  // null until they are known
+
+    /** Gives each season its own background, once they have been found. */
+    private void backgrounds() {
+        String id = getIntent().getStringExtra("id"), main = all.get(0).fanart;
+        if (seasons.size() < 2 || !id.matches("\\d+")) return;
+        if (backgrounds != null) { dress(); return; }
+        List<Integer> wanted = new ArrayList<>(seasons);
+        new Thread(() -> {
+            try {
+                java.util.Map<Integer, String> found = new Web(this).backgrounds(id, wanted, main, Library.get().stills(id, wanted));
+                runOnUiThread(() -> { if (isDestroyed()) return; backgrounds = found; dress(); Item now = (Item) list.getSelectedItem(); if (now != null) look.show(now); });
+            } catch (Exception e) { android.util.Log.i("FilmTV", "backgrounds: " + e); }
+        }).start();
+    }
+
+    private void dress() { for (Item item : all) if (backgrounds.containsKey(item.season)) item.fanart = backgrounds.get(item.season); }
     private static final int POSTERS = 6;
     private final ImageView[] posters = new ImageView[POSTERS];
 
@@ -117,6 +134,7 @@ public class ShowActivity extends Activity {
         TreeSet<Integer> found = new TreeSet<>();
         for (Item item : all) found.add(item.season);
         seasons = new ArrayList<>(found);
+        backgrounds();
         Item next = null;
         if (find) for (Item item : all) if (next == null && !item.watched && item.season > 0) next = item;
         if (next == null && !seasons.contains(season)) next = all.get(0);
@@ -160,6 +178,7 @@ public class ShowActivity extends Activity {
         }
         if (!before.isEmpty()) { names.add("Mark all before this as watched"); actions.add(() -> history.markAll(before, true)); }
         if (item.percent > 0) { names.add("Clear progress"); actions.add(() -> history.clear(item)); }
+        if (ExtrasActivity.has(item)) { names.add("Extras"); actions.add(() -> ExtrasActivity.open(this, item)); }
         new AlertDialog.Builder(this).setTitle(item.heading).setItems(names.toArray(new String[0]), (d, n) -> { actions.get(n).run(); load(false); }).show();
     }
 }

@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Outline;
 import android.os.Bundle;
@@ -44,8 +45,7 @@ public class HomeActivity extends Activity {
         super.onCreate(state);
         look = new Look(this);
         name = look.text(36, Look.RED, R.font.inter_bold);
-        look.place(name, 50, 226, 900, 50);
-        look.label = name;
+        look.place(name, 50, 240, 900, 50);
         below = look.text(24, Look.GREY, R.font.inter);
         look.place(below, 50, 982, 900, 36);
         for (int n = 0; n < PEEK; n++) {
@@ -248,11 +248,23 @@ public class HomeActivity extends Activity {
         Library library = Library.get();
         String version = "";
         try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { Log.w("FilmTV", e); }
-        String[] names = new String[SETTINGS.length + 1];
+        String[] names = new String[SETTINGS.length + 2];
         for (int n = 0; n < SETTINGS.length; n++) names[n] = SETTINGS[n][1] + ":   " + (library.setting(SETTINGS[n][0]) ? "On" : "Off");
         names[SETTINGS.length] = "Scan for changes";
+        SharedPreferences held = getSharedPreferences("settings", MODE_PRIVATE);
+        names[SETTINGS.length + 1] = "Fanart.tv personal key:   " + (held.getString("fanart_key", "").isEmpty() ? "None" : "Set");
         new AlertDialog.Builder(this).setTitle("Film & TV " + version).setItems(names, (d, n) -> {
             if (n == SETTINGS.length) { scan(true); return; }
+            if (n > SETTINGS.length) {
+                EditText typed = new EditText(this);
+                typed.setText(held.getString("fanart_key", ""));
+                typed.setSingleLine();
+                new AlertDialog.Builder(this).setTitle("Fanart.tv personal key").setView(typed).setPositiveButton("Save", (e, m) -> {
+                    held.edit().putString("fanart_key", typed.getText().toString().trim()).apply();
+                    say("Saved. Seasons will use it from now on.");
+                }).show();
+                return;
+            }
             library.toggle(SETTINGS[n][0]);
             load();
             settings();
@@ -265,6 +277,7 @@ public class HomeActivity extends Activity {
         List<Runnable> actions = new ArrayList<>();
         History history = Library.get().history;
         if (!item.show.isEmpty()) { names.add("All episodes"); actions.add(() -> startActivity(new Intent(this, ShowActivity.class).putExtra("id", item.show))); }
+        if (ExtrasActivity.has(item)) { names.add("Extras"); actions.add(() -> ExtrasActivity.open(this, item)); }
         names.add(item.watched ? "Mark as unwatched" : "Mark as watched");
         actions.add(() -> {
             if (item.isShow()) history.markAll(Library.get().episodes(item.id, item.root), !item.watched);

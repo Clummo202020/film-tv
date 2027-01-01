@@ -20,7 +20,7 @@ final class Tmdb {
 
     Tmdb(String base, String key, String region) { this.base = base; this.key = key; this.region = region; }
 
-    private JSONObject ask(String path, String... pairs) throws IOException, JSONException {
+    JSONObject ask(String path, String... pairs) throws IOException, JSONException {
         StringBuilder address = new StringBuilder(base).append(path).append("?language=en-GB&api_key=").append(key);
         for (int n = 0; n < pairs.length; n += 2) address.append('&').append(pairs[n]).append('=').append(URLEncoder.encode(pairs[n + 1], "UTF-8"));
         for (int attempt = 0; ; attempt++) {

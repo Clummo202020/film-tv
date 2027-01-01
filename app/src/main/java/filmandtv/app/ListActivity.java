@@ -21,6 +21,7 @@ public class ListActivity extends Activity {
     private ListView list;
     private TextView heading, letter;
     private ArrayAdapter<Item> adapter;
+    private org.json.JSONObject theirs;  // what an actor has been in
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -73,11 +74,21 @@ public class ListActivity extends Activity {
 
     private void load() {
         String kind = getIntent().getStringExtra("kind"), query = getIntent().getStringExtra("query");
-        List<Item> found = query == null ? Library.get().all(kind) : Library.get().search(query);
-        heading.setText(query != null ? "\u201C" + query + "\u201D" : kind.equals("tv") ? "All TV Shows" : "All Movies");
+        String person = getIntent().getStringExtra("person");
+        if (person != null && theirs == null) {
+            heading.setText(getIntent().getStringExtra("name"));
+            new Thread(() -> {
+                try { org.json.JSONObject who = new Web(this).person(person); runOnUiThread(() -> { theirs = who; if (!isDestroyed()) load(); }); }
+                catch (Exception e) { runOnUiThread(() -> heading.setText("TMDB could not be reached")); }
+            }).start();
+            return;
+        }
+        List<Item> found = person != null ? Library.get().among(theirs.optJSONArray("films"), theirs.optJSONArray("shows")) : query == null ? Library.get().all(kind) : Library.get().search(query);
+        heading.setText(person != null ? getIntent().getStringExtra("name") + ", in your library" : query != null ? "\u201C" + query + "\u201D" : kind.equals("tv") ? "All TV Shows" : "All Movies");
         int at = Math.max(0, list.getSelectedItemPosition());
         adapter.clear();
         adapter.addAll(found);
+        if (found.isEmpty() && person != null) { heading.setText("Nothing else with " + getIntent().getStringExtra("name")); return; }
         if (found.isEmpty()) { heading.setText("Nothing found for \u201C" + query + "\u201D"); return; }
         at = Math.min(at, found.size() - 1);
         list.setSelection(at);
@@ -113,6 +124,7 @@ public class ListActivity extends Activity {
         names.add(item.watched ? "Mark as unwatched" : "Mark as watched");
         actions.add(() -> { if (item.isShow()) history.markAll(Library.get().episodes(item.id, null), !item.watched); else history.mark(item, !item.watched); });
         if (item.percent > 0) { names.add("Clear progress"); actions.add(() -> history.clear(item)); }
+        if (ExtrasActivity.has(item)) { names.add("Extras"); actions.add(() -> ExtrasActivity.open(this, item)); }
         new AlertDialog.Builder(this).setTitle(item.title).setItems(names.toArray(new String[0]), (d, n) -> { actions.get(n).run(); load(); }).show();
     }
 }

@@ -37,6 +37,8 @@ final class Library {
 
     private static final class File1 { JSONObject entry; String id; int season; List<Long> episodes = new ArrayList<>(); }
 
+    /** What a copy has for the settings and not for the library. */
+    private static final String[] KEYS = {"tmdb_key", "trakt_key", "youtube_key", "os_key", "os_user", "region", "concerts_list", "concerts_order", "channels_owner", "tmdb_base", "trakt_base", "fanart_base", "fanart_key"};
     private static Library now;
     static Item playing;  // handed to the player
 
@@ -55,9 +57,9 @@ final class Library {
             JSONObject data = new JSONObject(new String(all, StandardCharsets.UTF_8));
             data.getJSONArray("files");  // or it isn't one
             SharedPreferences.Editor settings = context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit();
-            for (String name : new String[] {"tmdb_key", "region", "tmdb_base"}) if (!data.optString(name).isEmpty()) settings.putString(name, data.optString(name));
+            for (String name : KEYS) if (!data.optString(name).isEmpty()) settings.putString(name, data.optString(name));
             settings.apply();
-            data.remove("tmdb_key");
+            for (String name : KEYS) data.remove(name);
             write(own, data);
             now = new Library(context, data);
             int taken = now.history.bring(data.optJSONArray("history") == null ? new JSONArray() : data.optJSONArray("history"));
@@ -140,6 +142,29 @@ final class Library {
         else for (File1 file : files("movie", null)) if (had.add(file.id)) items.add(film(file, seen));
         items.sort(Comparator.comparing(item -> order(item.title)));
         return items;
+    }
+
+    /** Those of some films and shows that are in the library. */
+    List<Item> among(JSONArray films, JSONArray shows) {
+        Set<String> ids = new HashSet<>();
+        for (int n = 0; n < films.length(); n++) ids.add("movie" + films.optString(n));
+        for (int n = 0; n < shows.length(); n++) ids.add("tv" + shows.optString(n));
+        List<Item> all = all("tv"), found = new ArrayList<>();
+        all.addAll(all("movie"));
+        for (Item item : all) if (ids.contains((item.isShow() ? "tv" : "movie") + item.id)) found.add(item);
+        found.sort(Comparator.comparing(item -> order(item.title)));
+        return found;
+    }
+
+    /** A picture from an episode of each season. */
+    Map<Integer, String> stills(String id, List<Integer> seasons) {
+        Map<Integer, String> found = new HashMap<>();
+        JSONObject all = data.optJSONObject("seasons");
+        for (int season : seasons) {
+            JSONArray parts = all == null ? null : all.optJSONArray(id + ":" + season);
+            for (int n = 0; parts != null && n < parts.length(); n++) if (!parts.optJSONObject(n).optString("thumb").isEmpty()) found.putIfAbsent(season, picture(parts.optJSONObject(n).optString("thumb"), "original"));
+        }
+        return found;
     }
 
     /** Shows and films with words that begin with each of the words asked for. */
@@ -350,7 +375,7 @@ final class Library {
 
     // ---- words
 
-    private static String picture(String path, String size) {
+    static String picture(String path, String size) {
         return path.isEmpty() ? "" : path.startsWith("/storage/") || path.startsWith("/sdcard/") ? path : "https://image.tmdb.org/t/p/" + size + path;
     }
 
@@ -372,7 +397,7 @@ final class Library {
 
     private static final String[] MONTHS = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
 
-    private static String day(String date) {
+    static String day(String date) {
         if (!date.matches("\\d{4}-(0[1-9]|1[0-2])-\\d\\d")) return "";
         return Integer.parseInt(date.substring(8)) + " " + MONTHS[Integer.parseInt(date.substring(5, 7)) - 1] + " " + date.substring(0, 4);
     }

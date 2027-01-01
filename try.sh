@@ -25,10 +25,10 @@ key DPAD_DOWN 1; key DPAD_CENTER 4; shot 09
 key DPAD_DOWN 1; key DPAD_CENTER 4; shot 19
 again() { a shell am force-stop filmandtv.app; a shell am start -n filmandtv.app/.HomeActivity; sleep 7; }
 again; key DPAD_DOWN 2; key DPAD_DOWN 3; shot 18; key DPAD_CENTER 3; shot 17; key DPAD_RIGHT 3; shot 16
-again; key DPAD_UP 3; shot 20; key DPAD_CENTER 3; shot 21; key DPAD_RIGHT 2; shot 22; key BACK 2
-key DPAD_RIGHT 2; key DPAD_CENTER 3; shot 23
-again; key DPAD_UP 2; key DPAD_RIGHT 1; key DPAD_RIGHT 2; key DPAD_CENTER 3; a shell input text marsh; sleep 1; shot 24; key BACK 2; key DPAD_DOWN 1; key DPAD_CENTER 3; shot 25
-again; key DPAD_UP 2; key DPAD_LEFT 2; shot 26; key DPAD_CENTER 2; shot 27; key DPAD_CENTER 2; shot 28; key BACK 2; shot 29
+key DPAD_LEFT 2; hold DPAD_CENTER 2; for n in 1 2 3; do key DPAD_DOWN 1; done; shot 30; key DPAD_CENTER 5; shot 31
+key DPAD_RIGHT 3; shot 32; key DPAD_CENTER 2; shot 33; key DPAD_CENTER 1; key DPAD_DOWN 1; key DPAD_CENTER 2; shot 34; key BACK 1
+key DPAD_RIGHT 2; key DPAD_RIGHT 3; shot 35; key DPAD_RIGHT 2; shot 36; key DPAD_RIGHT 3; key DPAD_CENTER 4; shot 37
+again; shot 38; key DPAD_RIGHT 2; shot 39; key DPAD_UP 2; key DPAD_LEFT 2; key DPAD_CENTER 2; shot 40; key BACK 1
 # the drive goes away: nothing may be lost
 a shell "mv $L /sdcard/Gone"; key HOME 2; a shell am force-stop filmandtv.app; a shell am start -n filmandtv.app/.HomeActivity; sleep 9; shot 10
 a shell "mv /sdcard/Gone $L"; key BACK 1

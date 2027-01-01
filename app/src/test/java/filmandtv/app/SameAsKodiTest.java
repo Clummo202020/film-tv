@@ -67,4 +67,33 @@ public class SameAsKodiTest {
             assertEquals(one.toString(), a, b);
         }
     }
+
+    @Test public void readsTheSameExtras() throws Exception {
+        JSONArray all = golden.getJSONArray("abouts");
+        for (int n = 0; n < all.length(); n++) {
+            JSONObject want = all.getJSONObject(n).getJSONObject("want"), got = Extras.about(all.getJSONObject(n).getString("kind"), all.getJSONObject(n).getJSONObject("raw"));
+            for (String list : new String[] {"cast", "reviews"}) {
+                assertEquals(want.getJSONArray(list).length(), got.getJSONArray(list).length());
+                for (int i = 0; i < want.getJSONArray(list).length(); i++) same(want.getJSONArray(list).getJSONObject(i), got.getJSONArray(list).getJSONObject(i));
+            }
+            assertEquals(want.getJSONArray("facts").toString(), got.getJSONArray("facts").toString());
+            assertEquals(want.isNull("collection"), !got.has("series"));
+        }
+    }
+
+    @Test public void readsTheSameComments() throws Exception {
+        JSONArray all = golden.getJSONArray("comments");
+        for (int n = 0; n < all.length(); n++) {
+            JSONArray want = all.getJSONObject(n).getJSONArray("want"), got = Extras.comments(all.getJSONObject(n).getJSONArray("raw"));
+            for (int i = 0; i < want.length(); i++) same(want.getJSONObject(i), got.getJSONObject(i));
+        }
+    }
+
+    @Test public void givesEachSeasonItsOwnBackground() throws Exception {
+        JSONArray fans = new JSONArray("[{\"url\":\"http://f/2low\",\"season\":\"2\",\"likes\":\"1\"},{\"url\":\"http://f/2\",\"season\":\"2\",\"likes\":\"9\"},{\"url\":\"http://f/any\",\"season\":\"all\",\"likes\":\"3\"},{\"url\":\"http://f/9\",\"season\":\"9\",\"likes\":\"3\"}]");
+        Map<Integer, String> stills = new HashMap<>(); stills.put(5, "still5");
+        Map<Integer, String> got = Extras.backgrounds(Arrays.asList(1, 2, 3, 4, 5, 6), "main", fans, Arrays.asList("spare"), stills);
+        assertEquals("main", got.get(1)); assertEquals("https://f/2", got.get(2)); assertEquals("spare", got.get(3)); assertEquals("https://f/any", got.get(4)); assertEquals("still5", got.get(5)); assertEquals("main", got.get(6));
+        assertEquals("main", Extras.backgrounds(Arrays.asList(1, 2), "main", null, new ArrayList<>(), new HashMap<>()).get(2));
+    }
 }

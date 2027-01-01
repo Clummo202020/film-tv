@@ -34,5 +34,16 @@ for _ in range(1500):
         d = R(shown) if shown and random.random() < .5 else day(); files.append(dict(name="f%d" % n, recorded=d.replace("-", "") + "%02d%02d" % (random.randint(0, 23), random.randint(0, 59))))
     if len({f["recorded"] for f in files}) < len(files): continue
     places.append(dict(files=files, seasons=ss, parts={str(k): v for k, v in parts.items()}, want=storage.place_recordings(files, ss, parts)))
-json.dump(dict(picks=picks, details=details, seasons=seasons, places=places), open("app/src/test/resources/golden.json", "w"))
+abouts, comments = [], []
+for d in details[:400]:
+    raw = dict(d["raw"]); film = d["kind"] == "movie"
+    raw["credits" if film else "aggregate_credits"] = {"cast": [dict({"id": n, "name": R(["Ann", None]), "profile_path": R([None, "/x.jpg"])}, **({"character": R(["Bo", "", None])} if film else {"roles": [{"character": R(["A", "", "B"])} for _ in range(random.randint(0, 5))], "total_episode_count": random.randint(0, 3)})) for n in range(random.randint(0, 5))]}
+    raw["reviews"] = {"results": [{"author": R(["Cy", ""]), "created_at": R(["2024-01-02T03:04", None, "2020-05-06T"]), "content": "Hm", "author_details": R([{}, {"rating": None}, {"rating": 7.5}, {"rating": 8}])} for _ in range(random.randint(0, 3))]}
+    raw.update(belongs_to_collection=R([None, {"id": 5, "name": "A Set"}]), budget=R([0, 1234567]), revenue=R([None, 99000000]), networks=[{"name": "BBC"}], production_companies=[{"name": "X"}, {"name": "Y"}], number_of_seasons=R([0, 3]), number_of_episodes=R([None, 9]), original_language=R(["en", None]), last_air_date=R([None, "2024-04-04"]), vote_average=R([0, 7.3]))
+    want = meta.extras(d["kind"], raw); abouts.append(dict(kind=d["kind"], raw=raw, want=want))
+W = ["**bold** and __under__", "[link](https://a.b/c) x", "# Head\n> quote", "a [spoiler]dies[/spoiler] b", "plain & simple", None, "  space "]
+for _ in range(300):
+    raw = [{"comment": R(W), "user": R([None, {"name": "", "username": "u"}, {"name": "N"}]), "user_stats": R([None, {"rating": 6}]), "user_rating": R([None, 9]), "created_at": R(["2024-02-03T04:05:06Z", None]), "likes": R([0, 4, None]), "spoiler": R([True, False])} for _ in range(3)]
+    comments.append(dict(raw=raw, want=meta.comments(raw)))
+json.dump(dict(abouts=abouts, comments=comments, picks=picks, details=details, seasons=seasons, places=places), open("app/src/test/resources/golden.json", "w"))
 print(len(picks), len(details), len(seasons), len(places), "placed", sum(bool(p["want"]) for p in places))
