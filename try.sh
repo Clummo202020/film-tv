@@ -12,6 +12,7 @@ L=/sdcard/Library
 a shell "mkdir -p '$L/New Movies' '$L/New TV' /sdcard/Movies /sdcard/Download"
 a push films/. /sdcard/Movies/; a push filmandtv-copy.json /sdcard/Download/
 for f in Copper.Street.2021 Quiet.Orbit.2024 The.Last.Ferry.2019; do add "$L/New Movies/$f.mkv"; done
+a shell "mkdir -p '$L/New TV/Harbour News'"; add "$L/New TV/Harbour News/Harbour News_20261201_2100.mkv"; a shell "echo x > '$L/New Movies/Quiet.Orbit.2024.en.srt'"
 for n in 1 2 3; do timeout 90 adb install --no-streaming -r -g filmandtv.apk && break; echo "install again"; sleep 10; done
 a logcat -c
 a shell am start -n filmandtv.app/.HomeActivity; sleep 9; shot 01
@@ -34,6 +35,10 @@ again; shot 38; key DPAD_RIGHT 2; shot 39; key DPAD_UP 2; key DPAD_LEFT 2; key D
 a shell "cp /sdcard/Movies/film.mkv /sdcard/Movies/12-8.mkv; cp /sdcard/Movies/film.mkv /sdcard/Movies/24-27.mkv"
 again; key DPAD_CENTER 2; key DPAD_DOWN 1; key DPAD_CENTER 14; shot 70; key DPAD_CENTER 3; key DPAD_CENTER 1; shot 71; key BACK 3
 again; key DPAD_UP 2; key DPAD_UP 2; key DPAD_RIGHT 2; key DPAD_CENTER 10; key DPAD_UP 3; key DPAD_UP 4; shot 72; key DPAD_CENTER 2; shot 73; key BACK 3
+# a recording is watched to the end and deleted, and then a film
+again; key DPAD_LEFT 3; shot 80; key DPAD_CENTER 38; shot 81; key DPAD_RIGHT 1; key DPAD_CENTER 3; shot 82; a shell "ls -R '$L/New TV'"
+key DPAD_DOWN 3; hold DPAD_CENTER 2; for n in 1 2 3 4 5 6; do key DPAD_DOWN 1; done; shot 83; key DPAD_CENTER 2; shot 84; key DPAD_CENTER 2; a shell "ls '$L/New Movies'"
+hold DPAD_CENTER 2; for n in 1 2 3 4 5 6; do key DPAD_DOWN 1; done; key DPAD_CENTER 2; key DPAD_RIGHT 1; key DPAD_CENTER 3; shot 85; a shell "ls '$L/New Movies'"
 # the drive goes away: nothing may be lost
 a shell "mv $L /sdcard/Gone"; key HOME 2; a shell am force-stop filmandtv.app; a shell am start -n filmandtv.app/.HomeActivity; sleep 9; shot 10
 a shell "mv /sdcard/Gone $L"; key BACK 1

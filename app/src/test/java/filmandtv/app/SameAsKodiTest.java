@@ -132,4 +132,27 @@ public class SameAsKodiTest {
         assertEquals(want.length(), got.size());
         for (int n = 0; n < got.size(); n++) { assertEquals(want.getJSONArray(n).getDouble(0), got.get(n).start, 1e-6); assertEquals(want.getJSONArray(n).getString(1), got.get(n).name); }
     }
+
+    private static List<String> strings(JSONArray from) { List<String> all = new ArrayList<>(); for (int n = 0; n < from.length(); n++) all.add(from.optString(n)); return all; }
+
+    @Test public void findsTheSameSubtitles() throws Exception {
+        JSONArray all = golden.getJSONArray("beside");
+        for (int n = 0; n < all.length(); n++) assertEquals(all.getJSONObject(n).toString(), strings(all.getJSONObject(n).getJSONArray("want")), Removal.subtitlesOf(all.getJSONObject(n).getString("name"), strings(all.getJSONObject(n).getJSONArray("files"))));
+    }
+
+    @Test public void deletesOnlyWhatItShould() throws Exception {
+        java.nio.file.Path top = java.nio.file.Files.createTempDirectory("lib"), root = java.nio.file.Files.createDirectories(top.resolve("TV"));
+        java.nio.file.Files.createDirectories(root.resolve("Show/Season 1"));
+        for (String name : new String[] {"Show/Season 1/a.mkv", "Show/Season 1/a.en.srt", "Show/b.mkv", "Show/b.txt"}) java.nio.file.Files.write(root.resolve(name), new byte[9]);
+        java.nio.file.Files.write(top.resolve("outside.mkv"), new byte[9]);
+        for (String bad : new String[] {top + "/outside.mkv", root + "/../outside.mkv", root + "X/a.mkv"}) assertEquals(false, Removal.files(bad, root + "/").isEmpty());
+        assertEquals(false, Removal.files(root + "/Show/b.mkv", "").isEmpty());
+        assertEquals(false, Removal.files(top + "/Gone/b.mkv", top + "/Gone/").isEmpty());
+        assertEquals(true, java.nio.file.Files.exists(top.resolve("outside.mkv")));
+        assertEquals("", Removal.files(root + "/Show/Season 1/a.mkv", root + "/"));
+        assertEquals(false, java.nio.file.Files.exists(root.resolve("Show/Season 1")));
+        assertEquals("", Removal.files(root + "/Show/b.mkv", root + "/"));
+        assertEquals(true, java.nio.file.Files.exists(root.resolve("Show/b.txt")));
+        assertEquals(true, java.nio.file.Files.exists(root));
+    }
 }

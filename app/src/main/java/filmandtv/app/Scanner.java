@@ -272,6 +272,30 @@ final class Scanner {
         return numbers;
     }
 
+    /** Deletes the file of a film or an episode, and takes it out of the library. Returns what went wrong, or "". */
+    static String delete(Context context, Item item) throws JSONException {
+        Library library = Library.get();
+        for (int n = 0; n < 60 && !busy.compareAndSet(false, true); n++) {  // a scan would put it back
+            if (n == 59) return "The app is still looking for changes. Try again in a moment.";
+            android.os.SystemClock.sleep(500);
+        }
+        try {
+            JSONObject data = library.copy();
+            JSONArray files = data.getJSONArray("files"), left = new JSONArray(), sections = data.optJSONArray("sections");
+            String root = "";
+            for (int n = 0; n < files.length(); n++) {
+                if (files.getJSONObject(n).optString("path").equals(item.path)) root = files.getJSONObject(n).optString("root");
+                else left.put(files.getJSONObject(n));
+            }
+            boolean ours = false;
+            for (int n = 0; sections != null && n < sections.length(); n++) ours |= sections.getJSONArray(n).optString(0).equals(root);
+            String problem = Removal.files(item.path, ours ? root : "");
+            if (problem.isEmpty()) library.replace(context, data.put("files", left));
+            Log.i("FilmTV", "delete: " + (problem.isEmpty() ? "done" : problem));
+            return problem;
+        } finally { busy.set(false); }
+    }
+
     // ---- putting a match right
 
     /** Titles to choose from: [{id, title, year}]. */

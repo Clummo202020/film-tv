@@ -42,6 +42,7 @@ final class Library {
     static final String MORE = "More";  // always the last row
     private static Library now;
     static Item playing;  // handed to the player
+    static Item finished;  // a recording that has just been watched, to ask about
 
     final History history;
     private final SharedPreferences settings;
@@ -310,6 +311,7 @@ final class Library {
         item.fanart = picture(info.optString("fanart"), "w1280");
         item.poster = picture(info.optString("poster"), "w342");
         item.plot = info.optString("plot");
+        item.recorded = entry.has("recorded");
         item.imdb = info.optString("imdb").matches("tt\\d+") ? info.optString("imdb") : "";
         item.rating = info.optDouble("rating", 0);
         item.root = entry.optString("root");

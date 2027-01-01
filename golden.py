@@ -71,5 +71,11 @@ class Kodi:  # a file, as Kodi's own Python opens it
     def seek(self, *a): return self.f.seek(*a)
     def size(self): at = self.f.tell(); end = self.f.seek(0, 2); self.f.seek(at); return end
 chaps = [[s, n] for s, n in matroska.chapters(Kodi("app/src/test/resources/chapters.mkv"))]; assert len(chaps) == 3, chaps
-json.dump(dict(ends=ends, chapters=chaps, abouts=abouts, comments=comments, picks=picks, details=details, seasons=seasons, places=places), open("app/src/test/resources/golden.json", "w"))
+beside = []
+S = ["Film", "Film.2024", "film", "Film.2024.CD2", "Other", "Film.2024-extra"]
+for _ in range(1500):
+    files = list({R(S) + R(["", ".en", ".eng.forced", ".English", ".2", "_de", ".en.sdh", ".nonsense"]) + R([".mkv", ".srt", ".SRT", ".sub", ".idx", ".mp4", ".nfo", ".jpg"]) for _n in range(8)})
+    name = R([f for f in files if f.endswith((".mkv", ".mp4"))] or ["Film.mkv"]); beside.append(dict(name=name, files=files, want=storage.subtitles_of(name, files)))
+assert sum(bool(b["want"]) for b in beside) > 100
+json.dump(dict(beside=beside, ends=ends, chapters=chaps, abouts=abouts, comments=comments, picks=picks, details=details, seasons=seasons, places=places), open("app/src/test/resources/golden.json", "w"))
 print(len(picks), len(details), len(seasons), len(places), "placed", sum(bool(p["want"]) for p in places))

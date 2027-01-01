@@ -426,7 +426,15 @@ public class PlayActivity extends Activity implements AnalyticsListener {
         savedAt = SystemClock.elapsedRealtime();
         if (player == null || saved || player.getDuration() == C.TIME_UNSET) return;
         double total = player.getDuration() / 1000.0;
-        if (Library.get().history.played(item, ended ? total : player.getCurrentPosition() / 1000.0, total, ended) && ended) saved = true;
+        boolean watched = Library.get().history.played(item, ended ? total : player.getCurrentPosition() / 1000.0, total, ended);
+        if (watched && item.recorded) Library.finished = item;
+        if (watched && ended) saved = true;
+    }
+
+    /** Saves first, as the page behind shows itself before this one has stopped. */
+    @Override public void finish() {
+        if (player != null) save(false);
+        super.finish();
     }
 
     @Override protected void onStop() {

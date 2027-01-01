@@ -101,13 +101,13 @@ public class HomeActivity extends Activity {
         look.page.addView(notice, corner);
         look.page.setClipChildren(true);
         setContentView(look.page);
-        if (checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[] {Manifest.permission.READ_EXTERNAL_STORAGE}, 1);
+        if (checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED || checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE}, 1);
         }
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) { load(); }
-    @Override protected void onResume() { super.onResume(); paused = false; load(); }
+    @Override protected void onResume() { super.onResume(); paused = false; load(); Removal.afterWatching(this, this::load); }
 
     @Override protected void onPause() { super.onPause(); paused = true; look.page.removeCallbacks(look2); }
 
@@ -351,6 +351,7 @@ public class HomeActivity extends Activity {
         actions.add(() -> fix(item));
         names.add("Scan for changes");
         actions.add(() -> scan(true));
+        if (!item.isShow()) { names.add("Delete..."); actions.add(() -> Removal.ask(this, item, "Delete this?", this::load)); }
         new AlertDialog.Builder(this).setTitle(item.title).setItems(names.toArray(new String[0]), (d, n) -> actions.get(n).run()).show();
     }
 

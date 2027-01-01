@@ -32,6 +32,9 @@ for n, (i, t, y, a, b) in enumerate(films):
     entry("movie", "x", "/again/films/" if n > 2 else LIB + "New Movies/", t, i, year=y)
     if n <= 2: files[-1].update(path=LIB + "New Movies/%s.%d.mkv" % (t.replace(" ", "."), y), name="x")
 entry("movie", "x", "/old/tv/", "Stray Film", "name:strayfilm:0", year=0)
+details["tv:14"] = dict(kind="tv", id=14, title="Harbour News", year=2026, seasons=[], genres=["News"], rating=6.5, plot="The headlines from the quay.", **art(5, "Harbour News", (60, 20, 20), (220, 150, 120), True))
+entry("tv", "Harbour News_20261201_2100.mkv", LIB + "New TV/", "Harbour News", "14", season=9999, episodes=[2612012100], recorded="202612012100")
+files[-1]["path"] = LIB + "New TV/Harbour News/Harbour News_20261201_2100.mkv"
 row = lambda key, show, s, e, w, p, u: dict(key=key, show=show, season=s, episode=e, watched=w, position=p, total=1500 if p else 0, updated=u)
 json.dump(dict(made=1, tmdb_key="k", tmdb_base="http://10.0.2.2:8000", trakt_base="http://10.0.2.2:8000", fanart_base="http://10.0.2.2:8000", skip_base="http://10.0.2.2:8000", trakt_key="t", fanart_key="fk", files=files, details=details, seasons=seasons, hide_watched=True, next_new_shows=True, next_hidden={},
     sections=[["/old/tv/", "TV Shows", False], [LIB + "New TV/", "TV Shows", False], [LIB + "New Movies/", "Movies", False], ["/again/tv/", "Watch Again - TV", True], ["/again/films/", "Watch Again - Movies", True]],

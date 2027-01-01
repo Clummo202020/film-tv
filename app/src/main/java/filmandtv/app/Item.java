@@ -18,7 +18,7 @@ final class Item {
     int percent;
     double rating;  // of ten
     double position;  // seconds
-    boolean watched;
+    boolean watched, recorded;
 
     boolean isShow() { return path == null; }
     String name() { return heading.isEmpty() || show.isEmpty() ? title : title + "   " + heading; }
