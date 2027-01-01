@@ -16,7 +16,7 @@ import java.util.List;
 final class Panel extends View {
     private final Look look;
     private final Guide guide;
-    private final TextPaint heading, big, small, number;
+    private final TextPaint heading, big, small;
     private final Paint shade = new Paint();
     private String title = "";
     private List<Channel> channels;
@@ -30,7 +30,6 @@ final class Panel extends View {
         heading = look.words(42, Look.WHITE, 2);
         big = look.words(31, Look.WHITE, 1);
         small = look.words(26, Look.GREY, 0);
-        number = look.words(28, 0xFF8A8A94, 0);
         shade.setShader(new LinearGradient(0, 0, 1380, 0, new int[] {0xFF000000, 0xF2000000, 0x00000000}, new float[] {0, .6f, 1}, Shader.TileMode.CLAMP));
     }
 
@@ -71,7 +70,8 @@ final class Panel extends View {
     boolean key(int code) {
         int by = code == KeyEvent.KEYCODE_DPAD_UP ? -1 : code == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : code == KeyEvent.KEYCODE_CHANNEL_UP ? -fit() : code == KeyEvent.KEYCODE_CHANNEL_DOWN ? fit() : 0;
         if (by == 0) return false;
-        at = Math.max(0, Math.min(size() - 1, at + by));
+        int next = Math.max(0, Math.min(size() - 1, at + by));
+        at = next != at ? next : by > 0 ? 0 : size() - 1;
         if (at < top + 1) top = Math.max(0, at - 1);
         if (at > top + fit() - 2) top = Math.max(0, Math.min(at - fit() + 2, size() - fit()));
         invalidate();
@@ -90,14 +90,14 @@ final class Panel extends View {
             if (n == at) { look.box(on, where, 16, 0xFF2A2A31); look.edge(on, where, 16, Look.RED, 4); }
             if (channels == null) { Look.write(on, groups.get(n), 110, y + tall / 2, 800, big); continue; }
             Channel one = channels.get(n);
-            if (!look.logo(on, one.logo, 104, y + 24, 104, tall - 48, this::invalidate)) Look.write(on, String.valueOf(one.number), 124, y + tall / 2, 84, number);
-            Look.write(on, one.name, 232, y + 32, 680, big);
+            float left = look.logo(on, one.logo, 100, y + 20, 120, tall - 40, this::invalidate) ? 244 : 110;
+            Look.write(on, one.name, left, y + 32, 918 - left, big);
             Programme what = guide.now(one.id);
             if (what == null) continue;
-            float x = 232;
+            float x = left;
             if (what.live) { look.dot(on, x + 6, y + 72, 6, Look.RED); x += 22; }
             Look.write(on, what.title, x, y + 72, 912 - x, small);
-            look.bar(on, 232, y + 98, 680, 4, (now - what.start) / (float) (what.stop - what.start));
+            look.bar(on, left, y + 98, 918 - left, 4, (now - what.start) / (float) (what.stop - what.start));
         }
         on.restore();
     }

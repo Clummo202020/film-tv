@@ -135,7 +135,7 @@ public class MainActivity extends Activity {
     /** The preview goes to the channel that has been moved to. */
     private void follow() {
         Channel one = grid.channel();
-        if (one == null || grid.onTabs() || playing != null && one.key.equals(playing.key)) return;
+        if (one == null || playing != null && one.key.equals(playing.key)) return;
         group = grid.group();
         play(one, 700);
     }
@@ -280,7 +280,6 @@ public class MainActivity extends Activity {
             return;
         }
         if (full) { if (bar.open()) { later.removeCallbacks(unbar); bar.hide(); } else about(); return; }
-        if (grid.onTabs()) { grid.key(KeyEvent.KEYCODE_DPAD_DOWN); follow(); return; }
         Channel one = grid.channel();
         if (one == null) return;
         Programme what = grid.chosen();
@@ -296,7 +295,7 @@ public class MainActivity extends Activity {
     private void back() {
         if (panel.open()) { panel.close(); return; }
         if (full) { toGuide(); return; }
-        if (!grid.atNow() || grid.onTabs()) { grid.home(grid.channel()); follow(); return; }
+        if (!grid.atNow()) { grid.home(grid.channel()); follow(); return; }
         if (SystemClock.elapsedRealtime() - backAt < 3000) { finish(); return; }
         backAt = SystemClock.elapsedRealtime();
         say("Press Back again to leave");
@@ -308,7 +307,7 @@ public class MainActivity extends Activity {
 
     private void options() {
         Channel one = panel.open() ? panel.channel() : full ? playing : grid.channel();
-        if (one == null || !full && grid.onTabs()) return;
+        if (one == null) return;
         boolean mine = lists.favourite(one);
         boolean on = playing != null && one.key.equals(playing.key);
         List<String> names = new ArrayList<>(), sounds = on ? watch.sounds() : new ArrayList<>();

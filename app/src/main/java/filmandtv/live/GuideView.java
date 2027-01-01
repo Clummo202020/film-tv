@@ -14,18 +14,17 @@ import java.util.List;
 /** The full guide: what is chosen at the top, the groups, and then the channels against the time. */
 final class GuideView extends View {
     static final int LEFT = 1244, TOP = 48, WIDE = 604, HIGH = 340;  // where the picture goes
-    private static final int GRID = 472, ROWS = 542, STEP = 82, TALL = 74;
+    private static final int GRID = 472, ROWS = 470, STEP = 87, TALL = 79, SEEN = 7;
     private static final float MINUTE = 9.2f;
     private static final long HALF = 1800_000L, SPAN = (long) ((1920 - GRID) / MINUTE * 60000);
     private final Look look;
     private final Guide guide;
-    private final TextPaint name, title, details, text, hour, clock, cell, cellNow, cellOld, tab, tabOn, number;
+    private final TextPaint name, title, details, text, hour, clock, cell, cellNow, cellOld, channel;
     private List<String> groups = new ArrayList<>();
     private List<Channel> rows = new ArrayList<>();
     private Lists lists;
     private int group, row, top;
     private long anchor, from;  // the time the cursor is at, and the time at the left edge
-    private boolean onTabs;
     private String playing = "";
     private float slide;
     private ValueAnimator moving;
@@ -45,9 +44,7 @@ final class GuideView extends View {
         cell = look.words(23, 0xFFCFCFD6, 0);
         cellNow = look.words(23, 0xFFFFFFFF, 0);
         cellOld = look.words(23, 0xFF66666E, 0);
-        tab = look.words(24, Look.GREY, 0);
-        tabOn = look.words(24, 0xFFFFFFFF, 1);
-        number = look.words(20, Look.DIM, 0);
+        channel = look.words(26, Look.WHITE, 1);
         now();
     }
 
@@ -69,16 +66,15 @@ final class GuideView extends View {
         rows = groups.isEmpty() ? new ArrayList<>() : lists.groups.get(groups.get(group));
         row = 0;
         for (int n = 0; one != null && n < rows.size(); n++) if (rows.get(n).key.equals(one.key)) { row = n; break; }
-        top = Math.max(0, Math.min(row - 2, rows.size() - 6));
+        top = Math.max(0, Math.min(row - 3, rows.size() - SEEN));
         slide = 0;
         invalidate();
     }
 
-    void group(String wanted) { group = Math.max(0, groups.indexOf(wanted)); onTabs = false; now(); open(null); }
+    void group(String wanted) { group = Math.max(0, groups.indexOf(wanted)); now(); open(null); }
 
     /** The guide as it is when it is opened: now, and on the channel that is playing. */
     void home(Channel one) {
-        onTabs = false;
         now();
         open(one);
     }
@@ -90,8 +86,6 @@ final class GuideView extends View {
     List<Channel> rows() { return rows; }
 
     Channel channel() { return rows.isEmpty() ? null : rows.get(Math.min(row, rows.size() - 1)); }
-
-    boolean onTabs() { return onTabs; }
 
     void playing(String key) { playing = key; invalidate(); }
 
@@ -111,21 +105,16 @@ final class GuideView extends View {
     boolean key(int code) {
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_UP:
-                if (onTabs) return true;
-                if (row == 0) { onTabs = true; invalidate(); return true; }
                 move(-1);
                 return true;
             case KeyEvent.KEYCODE_DPAD_DOWN:
-                if (onTabs) { onTabs = false; invalidate(); return true; }
                 move(1);
                 return true;
             case KeyEvent.KEYCODE_CHANNEL_UP: case KeyEvent.KEYCODE_PAGE_UP: move(-6); return true;
             case KeyEvent.KEYCODE_CHANNEL_DOWN: case KeyEvent.KEYCODE_PAGE_DOWN: move(6); return true;
             case KeyEvent.KEYCODE_DPAD_LEFT:
-                if (onTabs) { if (group == 0) return false; group--; now(); open(null); return true; }
                 return earlier();
             case KeyEvent.KEYCODE_DPAD_RIGHT:
-                if (onTabs) { if (group < groups.size() - 1) { group++; now(); open(null); } return true; }
                 later();
                 return true;
             default: return false;
@@ -133,12 +122,16 @@ final class GuideView extends View {
     }
 
     private void move(int by) {
-        int next = Math.max(0, Math.min(rows.size() - 1, row + by));
-        if (next == row || rows.isEmpty()) return;
+        if (rows.isEmpty()) return;
+        int last = rows.size() - 1, next = Math.max(0, Math.min(last, row + by));
+        if (next == row) next = by > 0 ? 0 : last;  // round from the end to the beginning, and back
+        boolean round = Math.abs(next - row) > Math.abs(by);
         row = next;
         int old = top;
-        if (row > top + 4) top = row - 4;
+        if (row > top + SEEN - 2) top = Math.min(row - SEEN + 2, Math.max(0, rows.size() - SEEN));
         if (row < top + 1) top = Math.max(0, row - 1);
+        if (round && moving != null) moving.cancel();
+        if (round) { slide = 0; old = top; }
         if (top != old) {
             if (moving != null) moving.cancel();
             moving = ValueAnimator.ofFloat(Math.max(-3, Math.min(3, top - old)) * STEP + slide, 0);
@@ -180,7 +173,7 @@ final class GuideView extends View {
         on.drawColor(0xFF000000);
         on.save();
         on.scale(look.scale, look.scale);
-        if (!rows.isEmpty()) { chosen(on); tabs(on); grid(on); }
+        if (!rows.isEmpty()) { chosen(on); grid(on); }
         on.restore();
     }
 
@@ -209,33 +202,16 @@ final class GuideView extends View {
         on.restore();
     }
 
-    private void tabs(Canvas on) {
-        float[] at = new float[groups.size() + 1];
-        for (int n = 0; n < groups.size(); n++) at[n + 1] = at[n] + tabOn.measureText(groups.get(n)) + 48 + 14;
-        float shift = Math.max(0, Math.min(at[group] - 300, at[groups.size()] - 1776));
-        on.save();
-        on.clipRect(60, 410, 1920, 484);
-        for (int n = 0; n < groups.size(); n++) {
-            float x = 72 + at[n] - shift, wide = at[n + 1] - at[n] - 14;
-            if (x + wide < 60 || x > 1920) continue;
-            RectF where = new RectF(x, 420, x + wide, 474);
-            if (n == group) look.box(on, where, 12, 0xFF26262C);
-            if (n == group && onTabs) look.edge(on, where, 12, Look.RED, 4);
-            TextPaint with = n == group ? tabOn : tab;
-            on.drawText(groups.get(n), x + (wide - with.measureText(groups.get(n))) / 2, 456, with);
-        }
-        on.restore();
-    }
-
     private float x(long time) { return GRID + (time - from) / 60000f * MINUTE; }
 
     private void grid(Canvas on) {
         long now = System.currentTimeMillis();
-        Look.write(on, Words.day(now) + "  " + Words.time(now), 72, 513, 380, clock);
+        float after = Look.write(on, Words.time(now), 76, 441, 380, clock);
+        Look.write(on, group(), after + 18, 441, GRID - 20 - after - 18, hour);
         for (long time = from; time < from + SPAN; time += HALF) {
             String words = Words.time(time);
             if (time == from && !Words.day(time).equals(Words.day(now)) || Words.time(time).equals("12am")) words = Words.day(time) + ", " + words;
-            on.drawText(words, x(time) + 4, 520, hour);
+            on.drawText(words, x(time) + 4, 448, hour);
         }
         on.save();
         on.clipRect(0, ROWS - 2, 1920, 1080);
@@ -249,17 +225,16 @@ final class GuideView extends View {
 
     private void one(Canvas on, Channel one, int n, float y, long now) {
         float middle = y + TALL / 2f;
-        if (one.key.equals(playing)) look.play(on, 74, middle, 26); else Look.write(on, String.valueOf(one.number), 72, middle, 60, number);
-        boolean logo = look.logo(on, one.logo, 128, y + 10, 92, TALL - 20, this::invalidate);
-        TextPaint with = look.words(22, Look.WHITE, 1);
-        float wide = logo ? 222 : 322, start = logo ? 236 : 132;
-        StaticLayout words = Look.lines(one.name, with, (int) wide, 2);
+        if (one.key.equals(playing)) look.play(on, 40, middle, 26);
+        boolean logo = look.logo(on, one.logo, 76, y + 7, 124, TALL - 14, this::invalidate);
+        float wide = logo ? 240 : 380, start = logo ? 216 : 76;
+        StaticLayout words = Look.lines(one.name, channel, (int) wide, 2);
         on.save();
         on.translate(start, middle - words.getHeight() / 2f);
         words.draw(on);
         on.restore();
         List<Programme> all = guide.of(one.id);
-        boolean mine = n == row && !onTabs;
+        boolean mine = n == row;
         on.save();
         on.clipRect(GRID, y, 1920, y + TALL);
         List<Object[]> write = new ArrayList<>();
