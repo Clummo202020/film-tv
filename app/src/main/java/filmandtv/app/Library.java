@@ -39,6 +39,7 @@ final class Library {
 
     /** What a copy has for the settings and not for the library. */
     private static final String[] KEYS = {"tmdb_key", "trakt_key", "youtube_key", "os_key", "os_user", "region", "concerts_list", "concerts_order", "channels_owner", "tmdb_base", "trakt_base", "fanart_base", "fanart_key"};
+    static final String MORE = "More";  // always the last row
     private static Library now;
     static Item playing;  // handed to the player
 
@@ -108,7 +109,7 @@ final class Library {
             if (!again && files("movie", section.optString(0)).size() <= files("tv", section.optString(0)).size()) continue;  // shows are in Next Episodes
             if (again == (pass == 1)) add(rows, section.optString(1), section(section.optString(0), again, seen));
         }
-        rows.add(new Row("More", more()));
+        rows.add(new Row(MORE, more()));
         return rows;
     }
 
@@ -117,19 +118,18 @@ final class Library {
     void toggle(String name) { settings.edit().putBoolean(name, !setting(name)).apply(); }
 
     private List<Item> more() {
-        List<Item> shows = all("tv"), films = all("movie"), items = new ArrayList<>();
-        Item art = shows.isEmpty() ? null : shows.get((int) (Math.random() * shows.size())), other = films.isEmpty() ? null : films.get((int) (Math.random() * films.size()));
-        if (!shows.isEmpty()) items.add(tile("tv", "All TV Shows", count(shows.size(), "show"), "Every show you have, from A to Z, whether you have watched it or not. Left and Right jump to another letter.", art));
-        if (!films.isEmpty()) items.add(tile("movie", "All Movies", count(films.size(), "movie"), "Every film you have, from A to Z, whether you have watched it or not. Left and Right jump to another letter.", other));
-        items.add(tile("search", "Search", "Films and shows", "Find something in your own library by its name.", other != null ? other : art));
-        items.add(tile("settings", "Settings", "", "What the home screen shows, and how films are played.", art != null ? art : other));
+        List<Item> items = new ArrayList<>();
+        if (!files("tv", null).isEmpty()) items.add(tile("tv", "All TV Shows"));
+        if (!files("movie", null).isEmpty()) items.add(tile("movie", "All Movies"));
+        items.add(tile("search", "Search"));
+        items.add(tile("settings", "Settings"));
         return items;
     }
 
-    private static Item tile(String action, String title, String heading, String plot, Item art) {
+    private static Item tile(String action, String title) {
         Item item = new Item();
-        item.action = action; item.title = title; item.heading = heading; item.plot = plot;
-        if (art != null) { item.fanart = art.fanart; item.poster = art.poster; }
+        item.action = action;
+        item.title = title;
         return item;
     }
 

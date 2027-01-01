@@ -39,6 +39,8 @@ public class HomeActivity extends Activity {
     private final ImageView[] posters = new ImageView[PEEK];
     private static final String SPOTLIGHT = "Next Episodes";
     private final Banner[] banners = new Banner[3];  // the one above, the one in use, and the one below
+    private Dock dock;
+    private int held = -1;  // the row in the banner in use
     private android.widget.FrameLayout stage;  // they are on it, over the spotlight
     private boolean opening;
     private long looked;
@@ -71,6 +73,9 @@ public class HomeActivity extends Activity {
             banners[n].setTranslationY(look.px(Banner.HIGH * (n - 1)));
             banners[n].setVisibility(View.INVISIBLE);
         }
+        dock = new Dock(this);
+        stage.addView(dock, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        dock.setTranslationY(look.px(2 * Banner.HIGH));
         TextClock clock = new TextClock(this);
         clock.setFormat12Hour("EEE d MMM  \u2022  h:mm a");
         clock.setFormat24Hour("EEE d MMM  \u2022  HH:mm");
@@ -193,14 +198,17 @@ public class HomeActivity extends Activity {
 
     private void show() { show(0); }
 
+    private boolean more(int n) { return rows.get(n).name.equals(Library.MORE); }
+
     /** Shows the row in use. By is 1 after Down, -1 after Up, and 0 if it is the same row. */
     private void show(int by) {
-        boolean spot = spotlight(row);
+        boolean spot = spotlight(row), seen = stage.getAlpha() > 0.5f;
         stage.animate().alpha(spot ? 0 : 1).setDuration(by == 0 ? 0 : 350);
         if (spot) { spot(); return; }
-        int below = after(row, 1);
-        boolean more = rows.size() > 1 && !spotlight(below) && below > row;
-        boolean moving = by != 0 && stage.getAlpha() > 0.5f;
+        boolean last = more(row);  // the strip is in use, under the banner of the row above it
+        int on = last ? row - 1 : row, below = on + 1;
+        boolean moving = by != 0 && seen && on != held, banner = on >= 0 && !spotlight(on), next = below < rows.size() && !more(below);
+        held = on;
         if (moving) {  // they all move up or down one, and the one that goes off comes back on at the other end
             Banner spare = banners[by > 0 ? 0 : 2];
             if (by > 0) { banners[0] = banners[1]; banners[1] = banners[2]; banners[2] = spare; }
@@ -209,15 +217,23 @@ public class HomeActivity extends Activity {
             spare.setTranslationY(look.px(Banner.HIGH * (by > 0 ? 2 : -2)));
             if (by < 0) { banners[1].animate().cancel(); banners[1].setTranslationY(look.px(-Banner.HIGH)); }
         }
-        banners[1].setVisibility(View.VISIBLE);
-        banners[1].show(rows.get(row), at(row), true, moving || by == 0);
-        banners[2].setVisibility(more ? View.VISIBLE : View.INVISIBLE);
-        if (more) banners[2].show(rows.get(below), at(below), false, moving);
-        for (int n = 0; n < 3; n++) {
-            int to = look.px(Banner.HIGH * (n - 1));
-            if (moving) banners[n].animate().translationY(to).setDuration(350).setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f));
-            else { banners[n].animate().cancel(); banners[n].setTranslationY(to); }
-        }
+        for (int n = 0; n < 3; n++) banners[n].sleep(last && n == 1);
+        banners[1].setVisibility(banner ? View.VISIBLE : View.INVISIBLE);
+        if (banner) banners[1].show(rows.get(on), at(on), true, seen);
+        banners[2].setVisibility(next ? View.VISIBLE : View.INVISIBLE);
+        if (next) banners[2].show(rows.get(below), at(below), false, moving);
+        for (int n = 0; n < 3; n++) move(banners[n], n - 1, moving);
+        boolean docked = below < rows.size() && more(below);
+        if (docked) dock.show(rows.get(below), last ? at(row) : -1);
+        move(dock, docked ? 1 : 2, moving);
+    }
+
+    private void move(View view, int to, boolean moving) {
+        int y = look.px(Banner.HIGH * to);
+        if (moving) { view.animate().translationY(y).setDuration(350).setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)); return; }
+        if (view.getTranslationY() == y) return;
+        view.animate().translationY(y).setDuration(0);
+        view.setTranslationY(y);
     }
 
     private void spot() {

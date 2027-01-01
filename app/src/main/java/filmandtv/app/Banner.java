@@ -48,6 +48,7 @@ final class Banner extends FrameLayout {
     private Library.Row row;
     private Item shown;
     private int first;
+    private boolean asleep;
 
     Banner(Activity activity) {
         super(activity);
@@ -119,6 +120,9 @@ final class Banner extends FrameLayout {
         parent.addView(view, spot);
     }
 
+    /** Dimmed while the strip below it is in use. */
+    void sleep(boolean now) { asleep = now; animate().alpha(now ? 0.45f : 1).setDuration(250); }
+
     /** Shows a row, at one of its titles. */
     void show(Library.Row row, int at, boolean live, boolean moving) {
         boolean fresh = this.row != row, other = this.row == null || !this.row.name.equals(row.name);  // the same row is read again after a scan
@@ -183,7 +187,7 @@ final class Banner extends FrameLayout {
                 strip.addView(tile, spot);
                 tiles.put(n, tile);
             }
-            tile.choose(n == at);
+            tile.choose(n == at && !asleep);
         }
         float to = -px(first * STEP);
         if (moving && Math.abs(first - was) <= 2) strip.animate().translationX(to).setDuration(180);
