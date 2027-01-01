@@ -34,7 +34,7 @@ again; shot 38; key DPAD_RIGHT 2; shot 39; key DPAD_UP 2; key DPAD_LEFT 2; key D
 # the intro is offered, and skipped; then a film that has a scene after its credits
 a shell "cp /sdcard/Movies/film.mkv /sdcard/Movies/12-8.mkv; cp /sdcard/Movies/film.mkv /sdcard/Movies/24-27.mkv"
 again; key DPAD_CENTER 2; key DPAD_DOWN 1; key DPAD_CENTER 14; shot 70; key DPAD_CENTER 3; key DPAD_CENTER 1; shot 71; key BACK 3
-again; key DPAD_UP 2; key DPAD_UP 2; key DPAD_RIGHT 2; key DPAD_CENTER 10; key DPAD_UP 3; key DPAD_UP 4; shot 72; key DPAD_CENTER 2; shot 73; key BACK 3
+again; key DPAD_UP 2; key DPAD_UP 2; key DPAD_RIGHT 2; key DPAD_CENTER 10; key DPAD_UP 3; key DPAD_UP 4; shot 72; key DPAD_CENTER 2; shot 73; key DPAD_CENTER 2; shot 74; key DPAD_RIGHT 1; shot 75; key DPAD_LEFT 1; key DPAD_CENTER 2; shot 76; key DPAD_CENTER 1; key BACK 2; shot 77; key DPAD_RIGHT 2; shot 78; sleep 4; key DPAD_CENTER 1; key DPAD_RIGHT 1; key DPAD_RIGHT 1; key DPAD_CENTER 3; shot 79
 # a recording is watched to the end and deleted, and then a film
 again; key DPAD_LEFT 3; shot 80; key DPAD_CENTER 38; shot 81; key DPAD_RIGHT 1; key DPAD_CENTER 3; shot 82; a shell "ls -R '$L/New TV'"
 key DPAD_DOWN 3; hold DPAD_CENTER 2; for n in 1 2 3 4 5 6; do key DPAD_DOWN 1; done; shot 83; key DPAD_CENTER 2; shot 84; key DPAD_CENTER 2; a shell "ls '$L/New Movies'"

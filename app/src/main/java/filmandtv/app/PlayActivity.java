@@ -44,11 +44,17 @@ import java.util.Locale;
 @OptIn(markerClass = UnstableApi.class)
 public class PlayActivity extends Activity implements AnalyticsListener {
     private static final int[] STEPS = {10, 30, 60, 300, 600};  // seconds, for one click of Left or Right, two, and so on
+    private static final int HIGH = 480, MENU = 118;  // of the controls, and of the part of them that is only for the menu
     private final Handler later = new Handler(Looper.getMainLooper());
     private Item item;
     private ExoPlayer player;
     private Subs subs;
-    private TextView hint, panel, name, line, times;
+    private TextView hint, panel, name, line, times, left;
+    private Buttons buttons;
+    private android.widget.LinearLayout badges;
+    private String badged = "";
+    private volatile Badges.Seen seen;
+    private boolean menu;  // the buttons are showing, and have the remote
     private View bar, done;
     private FrameLayout controls;
     private float scale;
@@ -142,11 +148,11 @@ public class PlayActivity extends Activity implements AnalyticsListener {
         return view;
     }
 
-    /** The title, a bar and the times, along the bottom. */
+    /** The title, a bar, the times, and for the menu the buttons and what the film is made of, along the bottom. */
     private void controls(FrameLayout page) {
         controls = new FrameLayout(this);
         controls.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[] {0xE0000000, 0x80000000, 0x00000000}));
-        page.addView(controls, new FrameLayout.LayoutParams(-1, px(360), Gravity.BOTTOM));
+        page.addView(controls, new FrameLayout.LayoutParams(-1, px(HIGH), Gravity.BOTTOM));
         name = text(42, true);
         line = text(28, false);
         times = text(26, false);
@@ -156,8 +162,11 @@ public class PlayActivity extends Activity implements AnalyticsListener {
         done = new View(this);
         bar.setBackground(round(0x50FFFFFF, 4));
         done.setBackground(round(0xFFE0263F, 4));
-        View[] parts = {name, line, bar, done, times};
-        int[][] at = {{120, -2}, {182, -2}, {252, 7}, {252, 7}, {278, -2}};
+        left = text(26, false);
+        left.setTextColor(Look.GREY);
+        left.setGravity(Gravity.END);
+        View[] parts = {name, line, bar, done, times, left};
+        int[][] at = {{120, -2}, {182, -2}, {252, 7}, {252, 7}, {278, -2}, {278, -2}};
         for (int n = 0; n < parts.length; n++) {
             FrameLayout.LayoutParams spot = new FrameLayout.LayoutParams(n == 3 ? 0 : px(1780), at[n][1] < 0 ? -2 : px(at[n][1]));
             spot.leftMargin = px(70);
@@ -166,7 +175,64 @@ public class PlayActivity extends Activity implements AnalyticsListener {
         }
         name.setText(item.title);
         line.setText(item.heading);
+        buttons = new Buttons(this);
+        FrameLayout.LayoutParams spot = new FrameLayout.LayoutParams(-2, px(72));
+        spot.leftMargin = px(70);
+        spot.topMargin = px(346);
+        controls.addView(buttons, spot);
+        badges = new android.widget.LinearLayout(this);
+        badges.setGravity(Gravity.CENTER_VERTICAL);
+        FrameLayout.LayoutParams right = new FrameLayout.LayoutParams(-2, px(72), Gravity.END);
+        right.rightMargin = px(70);
+        right.topMargin = px(346);
+        controls.addView(badges, right);
         controls.setVisibility(View.GONE);
+    }
+
+    /** What the picture and the sound are, as small labels. */
+    private void badges() {
+        List<String> all = new ArrayList<>();
+        if (video != null) {
+            int transfer = video.colorInfo == null ? 0 : video.colorInfo.colorTransfer;
+            all.addAll(Badges.picture(video.width, video.height, String.valueOf(video.sampleMimeType).contains("dolby-vision"), transfer == C.COLOR_TRANSFER_ST2084 ? "pq" : transfer == C.COLOR_TRANSFER_HLG ? "hlg" : "", seen));
+        }
+        if (audio != null && audio.sampleMimeType != null) {
+            String family = audio.sampleMimeType.replaceFirst("(vnd\\.dts).*", "$1");
+            int same = 0;
+            for (Tracks.Group group : player.getCurrentTracks().getGroups()) if (group.getType() == C.TRACK_TYPE_AUDIO && String.valueOf(group.getTrackFormat(0).sampleMimeType).startsWith(family)) same++;
+            all.addAll(Badges.sound(audio.sampleMimeType, Math.max(0, audio.channelCount), same < 2, seen));
+        }
+        if (String.join("|", all).equals(badged)) return;
+        badged = String.join("|", all);
+        badges.removeAllViews();
+        for (String one : all) {
+            TextView label = text(23, true);
+            label.setText(one);
+            label.setIncludeFontPadding(false);
+            GradientDrawable edge = round(0x30000000, 8);
+            edge.setStroke(px(2), 0x90FFFFFF);
+            label.setBackground(edge);
+            label.setPadding(px(16), px(10), px(16), px(10));
+            android.widget.LinearLayout.LayoutParams gap = new android.widget.LinearLayout.LayoutParams(-2, -2);
+            gap.leftMargin = px(14);
+            badges.addView(label, gap);
+        }
+    }
+
+    private void openMenu() {
+        menu = true;
+        buttons.choose(player.getPlayWhenReady() ? Buttons.PAUSE : Buttons.PLAY);
+        glance();
+    }
+
+    private void closeMenu() { menu = false; controls.setVisibility(View.GONE); }
+
+    private void press() {
+        switch (buttons.chosen()) {
+            case Buttons.PAUSE: player.pause(); buttons.choose(Buttons.PLAY); glance(); return;
+            case Buttons.PLAY: player.play(); closeMenu(); return;
+            default: finish();
+        }
     }
 
     private void begin(PlayerView view, File film) {
@@ -186,6 +252,7 @@ public class PlayActivity extends Activity implements AnalyticsListener {
         player.play();
         savedAt = SystemClock.elapsedRealtime();
         later.post(tick);
+        new Thread(() -> seen = Badges.look(film)).start();
     }
 
     /** Works out the frame rate from the times of 120 frames in a row. Called on the player's own thread. */
@@ -226,17 +293,22 @@ public class PlayActivity extends Activity implements AnalyticsListener {
         done.getLayoutParams().width = Math.round(px(1780) * Math.min(1f, (float) at / end));
         done.requestLayout();
         String finish = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, Locale.UK).format(new java.util.Date(System.currentTimeMillis() + end - at));
-        times.setText(clock(at) + " of " + clock(end) + "   \u2022   ends at " + finish);
+        times.setText(clock(at) + " played");
+        left.setText(clock(end - at) + " to go   \u2022   ends at " + finish);
+        if (menu) badges();
     }
 
-    private final Runnable hideControls = () -> { if (player != null && player.getPlayWhenReady()) controls.setVisibility(View.GONE); };
+    private final Runnable hideControls = () -> { if (player != null && player.getPlayWhenReady()) closeMenu(); };
     private final Runnable hideHint = () -> hint.setVisibility(View.GONE);
 
     private void glance() {
+        buttons.setVisibility(menu ? View.VISIBLE : View.GONE);
+        badges.setVisibility(menu ? View.VISIBLE : View.GONE);
+        controls.setTranslationY(menu ? 0 : px(MENU));
         controls.setVisibility(View.VISIBLE);
         draw();
         later.removeCallbacks(hideControls);
-        later.postDelayed(hideControls, 3000);
+        later.postDelayed(hideControls, menu ? 6000 : 3000);
     }
 
     private void say(String what, int time) {
@@ -260,17 +332,18 @@ public class PlayActivity extends Activity implements AnalyticsListener {
             case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER:
                 if (event.getAction() == KeyEvent.ACTION_DOWN && event.isLongPress()) { held = true; options(); }
                 else if (press) held = false;
-                else if (event.getAction() == KeyEvent.ACTION_UP && !held) { if (offer.getVisibility() == View.VISIBLE) takeOffer(); else pause(); }
+                else if (event.getAction() == KeyEvent.ACTION_UP && !held) { if (offer.getVisibility() == View.VISIBLE) takeOffer(); else if (menu) press(); else openMenu(); }
                 return true;
             case KeyEvent.KEYCODE_BACK:
+                if (press && menu) { closeMenu(); closed = true; return true; }
                 if (press && offer.getVisibility() == View.VISIBLE) { offer.setVisibility(View.GONE); closed = true; return true; }
                 if (closed && event.getAction() == KeyEvent.ACTION_UP) { closed = false; return true; }
                 return super.dispatchKeyEvent(event);
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: case KeyEvent.KEYCODE_MEDIA_PLAY: case KeyEvent.KEYCODE_MEDIA_PAUSE: if (press) pause(); return true;
-            case KeyEvent.KEYCODE_DPAD_RIGHT: if (press) click(1); return true;
-            case KeyEvent.KEYCODE_DPAD_LEFT: if (press) click(-1); return true;
-            case KeyEvent.KEYCODE_DPAD_UP: if (press) { say("+10 minutes", 1200); skip(600); } return true;
-            case KeyEvent.KEYCODE_DPAD_DOWN: if (press) { say("\u221210 minutes", 1200); skip(-600); } return true;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: if (press && menu) { buttons.move(1); glance(); } else if (press) click(1); return true;
+            case KeyEvent.KEYCODE_DPAD_LEFT: if (press && menu) { buttons.move(-1); glance(); } else if (press) click(-1); return true;
+            case KeyEvent.KEYCODE_DPAD_UP: if (press && !menu) { say("+10 minutes", 1200); skip(600); } return true;
+            case KeyEvent.KEYCODE_DPAD_DOWN: if (press && !menu) { say("\u221210 minutes", 1200); skip(-600); } return true;
             case KeyEvent.KEYCODE_MEDIA_REWIND: if (press) { String what = subs.missedWords(); if (!what.isEmpty()) say(what, 2500); } return true;
             case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD: if (press) { subs.next(); say(subs.now(), 2000); } return true;
             case KeyEvent.KEYCODE_MEDIA_STOP: if (press) finish(); return true;
@@ -333,6 +406,7 @@ public class PlayActivity extends Activity implements AnalyticsListener {
 
     private void pause() {
         if (player.getPlayWhenReady()) player.pause(); else player.play();
+        if (menu) buttons.choose(player.getPlayWhenReady() ? Buttons.PAUSE : Buttons.PLAY);
         glance();
     }
 

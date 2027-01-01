@@ -155,4 +155,40 @@ public class SameAsKodiTest {
         assertEquals(true, java.nio.file.Files.exists(root.resolve("Show/b.txt")));
         assertEquals(true, java.nio.file.Files.exists(root));
     }
+
+    private static String badges(String mime, int channels, boolean alone, Badges.Seen seen) { return String.join(" | ", Badges.sound(mime, channels, alone, seen)); }
+
+    @Test public void namesPictureAndSound() {
+        byte[] d = new byte[400];
+        byte[] thd = {(byte) 0xF8, 0x72, 0x6F, (byte) 0xBA, 0, 0, 0, 0, (byte) 0xB7, 0x52, 0, 0, 0, 0, 0, 0, 0x41, (byte) 0x80}, plus = {(byte) 0xB5, 0, 0x3C, 0, 1, 4};
+        System.arraycopy(thd, 0, d, 10, thd.length);
+        System.arraycopy(plus, 0, d, 60, plus.length);
+        for (int n = 0; n < 3; n++) { System.arraycopy(new byte[] {0x41, (byte) 0xA2, (byte) 0x95, 0x47}, 0, d, 100 + n * 10, 4); System.arraycopy(new byte[] {2, 0, 8, 0x50}, 0, d, 200 + n * 10, 4); }
+        Badges.Seen all = new Badges.Seen(), none = new Badges.Seen(), master = new Badges.Seen();
+        Badges.count(d, d.length, d.length, all);
+        master.master = 9;
+        assertEquals("1 1 3 3", all.atmos + " " + all.dynamic + " " + all.master + " " + all.object);
+        d[26] = 0x30;  // three parts: TrueHD without Atmos
+        Badges.count(d, 60, d.length, none);
+        assertEquals(0, none.atmos);
+        assertEquals("Dolby Atmos | TrueHD 7.1", badges("audio/true-hd", 8, true, all));
+        assertEquals("TrueHD 7.1", badges("audio/true-hd", 8, false, all));
+        assertEquals("TrueHD 5.1", badges("audio/true-hd", 6, true, none));
+        assertEquals("Dolby Atmos | DD+ 5.1", badges("audio/eac3-joc", 6, true, null));
+        assertEquals("DD+ 5.1", badges("audio/eac3", 6, true, null));
+        assertEquals("DD 2.0", badges("audio/ac3", 2, true, none));
+        assertEquals("DTS 5.1", badges("audio/vnd.dts", 6, true, none));
+        assertEquals("DTS-HD MA 5.1", badges("audio/vnd.dts.hd", 6, true, master));
+        assertEquals("DTS-HD 5.1", badges("audio/vnd.dts.hd", 6, false, master));
+        assertEquals("DTS:X 7.1", badges("audio/vnd.dts.hd", 8, true, all));
+        assertEquals("AAC 2.0", badges("audio/mp4a-latm", 2, true, null));
+        assertEquals("[2160p, Dolby Vision, HDR10+]", Badges.picture(3840, 1600, true, "pq", all).toString());
+        assertEquals("[2160p, Dolby Vision]", Badges.picture(3840, 2160, true, "", none).toString());
+        assertEquals("[2160p, HDR10+]", Badges.picture(3840, 2160, false, "pq", all).toString());
+        assertEquals("[1080p, HDR10]", Badges.picture(1920, 804, false, "pq", null).toString());
+        assertEquals("[1080p]", Badges.picture(1440, 1080, false, "", all).toString());
+        assertEquals("[720p]", Badges.picture(1280, 534, false, "", null).toString());
+        assertEquals("[2160p, HLG]", Badges.picture(3840, 2160, false, "hlg", null).toString());
+        assertEquals("[576p]", Badges.picture(720, 576, false, "", null).toString());
+    }
 }
