@@ -41,4 +41,17 @@ public class WordsTest {
         assertEquals("Other", all.get(2).group);
         assertEquals("http://x/3", all.get(2).url);
     }
+
+    @Test public void login() throws Exception {
+        String made = Xtream.playlist("http://x:80", "me", "p%20w", "[{\"category_id\":\"7\",\"category_name\":\"Sky\"},{\"category_id\":\"3\",\"category_name\":\"TNT\"}]",
+                "[{\"name\":\"TNT 1\",\"stream_id\":11,\"stream_icon\":null,\"epg_channel_id\":null,\"category_id\":\"3\"},{\"name\":\"Sky, \\\"One\\\"\",\"stream_id\":12,\"stream_icon\":\"http://x/a.png\",\"epg_channel_id\":\"UK.One\",\"category_id\":\"7\"}]");
+        List<Channel> all = Playlist.read(new StringReader(made));
+        assertEquals(2, all.size());
+        assertEquals("Sky, 'One'", all.get(0).name);
+        assertEquals("Sky", all.get(0).group);
+        assertEquals("UK.One", all.get(0).id);
+        assertEquals("http://x:80/live/me/p%20w/12.ts", all.get(0).url);
+        assertEquals("", all.get(1).logo);
+        assertEquals("", all.get(1).id);
+    }
 }

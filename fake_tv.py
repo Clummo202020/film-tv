@@ -1,11 +1,12 @@
 """A pretend provider: a playlist with real guide ids, and streams that never end."""
-import subprocess, sys, gzip, io, urllib.request, re
+import json, subprocess, sys, gzip, io, urllib.request, re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from PIL import Image, ImageDraw
 H = "http://10.0.2.2:8000"
 G = [("Sky Sports UK", [("Sky Sports Main Event", "UK.SkySportsMainEvent", "ts"), ("Sky Sports Premier League", "UK.SkySportsPremierLeague", "ts2"), ("Sky Sports Football", "UK.SkySportsFootball", "hls"), ("Sky Sports F1", "UK.SkySportsF1", "ts"), ("Sky Sports Cricket", "UK.SkySportsCricket", "ts"), ("Sky Sports Golf", "UK.SkySportsGolf", "ts"), ("Sky Sports Mix", "UK.SkySportsMix", "ts"), ("Sky Sports News", "UK.SkySportsNews", "ts")]),
      ("TNT Sports", [("TNT Sports %d" % n, "UK.TNTSports%d" % n, "broken" if n == 2 else "ts") for n in range(1, 6)]),
      ("UK Freeview", [("BBC One", "UK.BBCOne", "ts"), ("BBC Two", "UK.BBCTwo", "ts"), ("ITV1", "UK.ITV1", "ts"), ("No guide", "", "ts")])]
+KIND = {}
 def playlist():
     out = ["#EXTM3U"]; guides = {}
     for f in ("events_epg.xml", "football_epg.xml", "SPORT_epg.xml.gz", "USA_epg.xml.gz", "GENERAL_epg.xml.gz"):
@@ -13,11 +14,12 @@ def playlist():
         d = gzip.decompress(d) if f.endswith("gz") else d
         guides[f] = re.findall(r'<channel id="([^"]+)">\s*<display-name[^>]*>([^<]+)', d.decode())
     groups = G + [("Events", [(b, a, "ts") for a, b in guides["events_epg.xml"]]), ("Premier League", [(b, a, "ts") for a, b in guides["football_epg.xml"]]), ("World Sport", [(b, a, "ts") for a, b in guides["SPORT_epg.xml.gz"]]), ("USA", [(b, a, "ts") for a, b in guides["USA_epg.xml.gz"]]), ("General", [(b, a, "ts") for a, b in guides["GENERAL_epg.xml.gz"]])]
-    n = 0
+    n = 0; C = []; K = []
     for group, channels in groups:
         for name, id, kind in channels:
-            n += 1; logo = f' tvg-logo="{H}/logo/{n}.png"' if n < 14 and n != 4 else ""
+            n += 1; C.append(dict(num=n, name=name, stream_id=n, stream_icon=f"{H}/logo/{n}.png" if n < 14 and n != 4 else "", epg_channel_id=id or None, category_id=str([g for g, _ in groups].index(group) + 5))); KIND[n] = kind; logo = f' tvg-logo="{H}/logo/{n}.png"' if n < 14 and n != 4 else ""
             out.append(f'#EXTINF:-1 tvg-id="{id}"{logo} group-title="{group}",{name}\n{H}/{kind}/{n}' + (".m3u8" if kind == "hls" else ""))
+    global API; API = ([dict(category_id=str(i + 5), category_name=g, parent_id=0) for i, (g, _) in enumerate(groups)], C)
     print(n, "channels", flush=True)
     return "\n".join(out).encode()
 LIST = playlist()
@@ -27,6 +29,10 @@ class Do(BaseHTTPRequestHandler):
         self.send_response(code); self.send_header("Content-Type", kind); self.send_header("Content-Length", str(len(what))); self.end_headers(); self.wfile.write(what)
     def do_GET(self):
         p = self.path
+        if p.startswith("/player_api.php"):
+            if "username=andy&password=pass1" not in p: self.give(b'{"user_info":{"auth":0}}', "application/json"); return
+            self.give(json.dumps(API[0] if "categories" in p else API[1]).encode(), "application/json"); return
+        if p.startswith("/live/andy/pass1/"): n = int(p.split("/")[-1][:-3]); p = "/" + {"hls": "ts"}.get(KIND[n], KIND[n]) + "/%d" % n
         if p == "/my": self.send_response(302); self.send_header("Location", "/list.m3u"); self.end_headers()
         elif p == "/list.m3u": self.give(LIST, "audio/mpegurl")
         elif p.startswith("/logo/"):

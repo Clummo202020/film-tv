@@ -282,7 +282,7 @@ public class MainActivity extends Activity {
 
     private static String site(String link) {
         if (link.isEmpty()) return "Not set";
-        String host = Uri.parse(link).getHost();
+        String host = Uri.parse(link.split("\n")[0]).getHost();
         return host == null ? "Set" : host;
     }
 
@@ -303,21 +303,13 @@ public class MainActivity extends Activity {
         full(false);
         setup = new FrameLayout(this);
         setup.setBackgroundColor(0xFF000000);
-        TextView title = words(60, 2), hint = words(30, 0), told = words(28, 0);
+        TextView title = words(56, 2), hint = words(28, 0), told = words(28, 0);
         title.setText(lists.none() ? "Welcome to Live TV" : "Playlist " + (slot + 1));
-        hint.setText(lists.none() ? "Type in the link to your playlist, then press Start." : "Type in the link to the playlist. Leave it empty to remove it.");
+        hint.setText("Your Xtream codes login. For a playlist link, put it in the first box and leave the others empty.");
         hint.setTextColor(Look.GREY);
         told.setTextColor(Look.GREY);
-        EditText typed = new EditText(this);
-        typed.setSingleLine();
-        typed.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        typed.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        typed.setTextSize(TypedValue.COMPLEX_UNIT_PX, 32 * look.scale);
-        typed.setTextColor(Look.WHITE);
-        typed.setPadding(px(28), 0, px(28), 0);
-        typed.setText(lists.link(slot));
-        typed.setBackground(edged(false));
-        typed.setOnFocusChangeListener((v, on) -> v.setBackground(edged(on)));
+        String[] had = (lists.link(slot) + "\n\n ").split("\n");
+        EditText server = typed("Server", had[0], false), user = typed("Username", had[1], false), password = typed("Password", had[2].trim(), true);
         Button start = new Button(this);
         start.setText(lists.none() ? "Start" : "Save");
         start.setAllCaps(false);
@@ -325,20 +317,45 @@ public class MainActivity extends Activity {
         start.setTextColor(0xFFFFFFFF);
         start.setTypeface(getResources().getFont(R.font.inter_semibold));
         start.setBackgroundResource(R.drawable.box_button);
-        place(title, 360, 250, 1200, 90);
-        place(hint, 360, 350, 1200, 50);
-        place(typed, 360, 440, 1200, 90);
-        place(start, 352, 560, 260, 100);
-        place(told, 360, 690, 1200, 100);
+        place(title, 300, 90, 1400, 80);
+        place(hint, 300, 180, 1400, 46);
+        place(server, 300, 256, 1320, 84);
+        place(user, 300, 360, 1320, 84);
+        place(password, 300, 464, 1320, 84);
+        place(start, 292, 570, 260, 100);
+        place(told, 590, 602, 1100, 90);
         page.addView(setup, new FrameLayout.LayoutParams(-1, -1));
-        typed.setOnEditorActionListener((v, what, event) -> {
+        password.setOnEditorActionListener((v, what, event) -> {
             if (event != null && event.getAction() != KeyEvent.ACTION_DOWN) return true;
-            ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(typed.getWindowToken(), 0);
+            ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(password.getWindowToken(), 0);
             start.requestFocus();
             return true;
         });
-        start.setOnClickListener(v -> save(slot, typed.getText().toString().trim(), told, start));
-        typed.requestFocus();
+        start.setOnClickListener(v -> {
+            String first = server.getText().toString().trim(), name = user.getText().toString().trim(), word = password.getText().toString().trim();
+            if (!first.isEmpty() && name.isEmpty() != word.isEmpty()) { told.setText(name.isEmpty() ? "The username is missing." : "The password is missing."); return; }
+            save(slot, first, name.isEmpty() || first.isEmpty() ? "" : "\n" + name + "\n" + word, told, start);
+        });
+        server.requestFocus();
+    }
+
+    private EditText typed(String what, String had, boolean last) {
+        EditText typed = new EditText(this);
+        typed.setId(View.generateViewId());
+        typed.setSingleLine();
+        typed.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | (last ? InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_TEXT_VARIATION_URI));
+        typed.setImeOptions(last ? EditorInfo.IME_ACTION_DONE : EditorInfo.IME_ACTION_NEXT);
+        typed.setTypeface(getResources().getFont(R.font.inter));
+        typed.setTextSize(TypedValue.COMPLEX_UNIT_PX, 32 * look.scale);
+        typed.setTextColor(Look.WHITE);
+        typed.setHint(what);
+        typed.setHintTextColor(Look.DIM);
+        typed.setPadding(px(28), 0, px(28), 0);
+        typed.setText(had);
+        typed.setSelection(had.length());
+        typed.setBackground(edged(false));
+        typed.setOnFocusChangeListener((v, on) -> v.setBackground(edged(on)));
+        return typed;
     }
 
     private GradientDrawable edged(boolean on) {
@@ -358,7 +375,7 @@ public class MainActivity extends Activity {
 
     private void closeSetup() { page.removeView(setup); setup = null; }
 
-    private void save(int slot, String link, TextView told, Button start) {
+    private void save(int slot, String link, String login, TextView told, Button start) {
         if (link.isEmpty()) {
             if (lists.none() || lists.link(1 - slot).isEmpty()) { told.setText("There has to be one playlist."); return; }
             lists.link(slot, "");
@@ -371,12 +388,12 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             String good = "";
             for (String each : link.contains("://") ? new String[] {link} : new String[] {"https://" + link, "http://" + link}) {
-                try { lists.fetch(slot, each); good = each; break; } catch (Exception e) { Log.w("LiveTV", "new playlist: " + e.getClass().getSimpleName()); }
+                try { lists.fetch(slot, each + login); good = each + login; break; } catch (Exception e) { Log.w("LiveTV", "new playlist: " + e.getClass().getSimpleName()); }
             }
             String found = good;
             runOnUiThread(() -> {
                 if (setup == null) return;
-                if (found.isEmpty()) { told.setText("No channels could be found with that link. Check it and try again."); start.setEnabled(true); start.requestFocus(); return; }
+                if (found.isEmpty()) { told.setText("No channels were found. Check what you typed and try again."); start.setEnabled(true); start.requestFocus(); return; }
                 lists.link(slot, found);
                 closeSetup();
                 reread(true);

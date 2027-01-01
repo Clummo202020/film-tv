@@ -2,6 +2,7 @@ package filmandtv.live;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.util.Log;
 import java.io.File;
 import java.io.FileInputStream;
@@ -45,8 +46,34 @@ final class Lists {
 
     private File file(int slot) { return new File(folder, "list" + slot + ".m3u"); }
 
-    /** Fetches a playlist. Nothing is replaced unless what came has channels in it. Slow: not for the main thread. */
+    /** Fetches a playlist, from a link, or from a login (the server, the name and the password, a line each). Nothing is replaced unless what came has channels in it. Slow: not for the main thread. */
     int fetch(int slot, String link) throws IOException {
+        File fresh = new File(folder, "fresh" + slot);
+        String[] login = link.split("\n");
+        if (login.length < 3) get(link, fresh);
+        else {
+            String server = login[0].replaceAll("/+$", ""), user = Uri.encode(login[1]), password = Uri.encode(login[2]), ask = server + "/player_api.php?username=" + user + "&password=" + password;
+            try {
+                String groups = text(ask + "&action=get_live_categories", fresh), channels = text(ask + "&action=get_live_streams", fresh);
+                try (OutputStream out = new FileOutputStream(fresh)) { out.write(Xtream.playlist(server, user, password, groups, channels).getBytes(StandardCharsets.UTF_8)); }
+            } catch (IOException | org.json.JSONException e) {
+                Log.w("LiveTV", "login " + (slot + 1) + ": " + e.getClass().getSimpleName() + ", asking for the whole playlist");
+                get(server + "/get.php?username=" + user + "&password=" + password + "&type=m3u_plus&output=ts", fresh);
+            }
+        }
+        int found = read(fresh).size();
+        if (found == 0) { fresh.delete(); throw new IOException("no channels in it"); }
+        if (!fresh.renameTo(file(slot))) throw new IOException("can't be kept");
+        Log.i("LiveTV", "playlist " + (slot + 1) + ": " + found + " channels");
+        return found;
+    }
+
+    private static String text(String link, File by) throws IOException {
+        get(link, by);
+        return new String(java.nio.file.Files.readAllBytes(by.toPath()), StandardCharsets.UTF_8);
+    }
+
+    private static void get(String link, File into) throws IOException {
         HttpURLConnection ask = null;
         String next = link;
         for (int hop = 0; hop < 6; hop++) {  // also from http to https, which Android doesn't follow by itself
@@ -59,19 +86,13 @@ final class Lists {
             next = new URL(new URL(next), ask.getHeaderField("Location")).toString();
             ask.disconnect();
         }
-        File fresh = new File(folder, "fresh" + slot);
         try {
             if (ask.getResponseCode() != 200) throw new IOException("answer " + ask.getResponseCode());
-            try (InputStream in = ask.getInputStream(); OutputStream out = new FileOutputStream(fresh)) {
+            try (InputStream in = ask.getInputStream(); OutputStream out = new FileOutputStream(into)) {
                 byte[] some = new byte[65536];
                 for (int n; (n = in.read(some)) > 0; ) out.write(some, 0, n);
             }
         } finally { ask.disconnect(); }
-        int found = read(fresh).size();
-        if (found == 0) { fresh.delete(); throw new IOException("no channels in it"); }
-        if (!fresh.renameTo(file(slot))) throw new IOException("can't be kept");
-        Log.i("LiveTV", "playlist " + (slot + 1) + ": " + found + " channels");
-        return found;
     }
 
     private static List<Channel> read(File file) {
