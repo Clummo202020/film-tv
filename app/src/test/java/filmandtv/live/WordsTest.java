@@ -54,4 +54,34 @@ public class WordsTest {
         assertEquals("", all.get(1).logo);
         assertEquals("", all.get(1).id);
     }
+
+    @Test public void labels() {
+        assertEquals("[1080p, 50fps, DD+ 5.1]", Labels.of(1920, 1080, 49.2f, "", "audio/eac3", 6).toString());
+        assertEquals("[2160p, HLG, 50fps, DD 2.0]", Labels.of(3840, 2160, 50, "HLG", "audio/ac3", 2).toString());
+        assertEquals("[720p, 25fps, Stereo]", Labels.of(1280, 720, 24.9f, "", "audio/mp4a-latm", 2).toString());
+        assertEquals("[576p, Stereo]", Labels.of(720, 576, 0, "", "audio/mpeg-L2", 2).toString());
+        assertEquals("[1080p, 5.1]", Labels.of(1440, 1080, 0, "", "audio/mp4a-latm", 6).toString());
+    }
+
+    private static Channel made(String name, String id, String group) {
+        Channel one = new Channel();
+        one.name = name; one.id = id; one.group = group; one.key = one.url = name + id + group + Math.random();
+        return one;
+    }
+
+    @Test public void copies() {
+        List<Channel> all = new java.util.ArrayList<>();
+        String[][] each = {{"Sky Sports F1", "f1", "Sky"}, {"Sky Sports F1 HD", "f1", "Sky"}, {"Sky Sports F1 (FHD)", "f1", "Sky"}, {"Sky Sports F1 4K", "f1", "4K UHD"}, {"Setanta | Event 1", "s", "Setanta"}, {"Setanta | Event 2", "s", "Setanta"}, {"No id HD", "", "A"}, {"No id", "", "A"}, {"No id", "", "B"}, {"TNT Sports 1", "t1", "TNT"}, {"TNT Sports 2", "t2", "TNT"}};
+        for (String[] one : each) all.add(made(one[0], one[1], one[2]));
+        assertEquals(4, Playlist.copies(all, all.get(1)).size());
+        assertEquals("Sky Sports F1 HD", Playlist.copies(all, all.get(1)).get(0).name);
+        assertEquals("Sky Sports F1 (FHD)", Playlist.copies(all, all.get(1)).get(1).name);
+        assertEquals("Sky Sports F1", Playlist.copies(all, all.get(1)).get(2).name);
+        assertEquals("Sky Sports F1 4K", Playlist.copies(all, all.get(1)).get(3).name);
+        assertEquals(1, Playlist.copies(all, all.get(4)).size());
+        assertEquals(2, Playlist.copies(all, all.get(6)).size());
+        assertEquals(1, Playlist.copies(all, all.get(9)).size());
+        assertEquals("sky sports+ 12", Playlist.plain("Sky Sports+ 12 | UHD 50fps"));
+        assertEquals("bbc one", Playlist.plain("BBC One HD"));
+    }
 }

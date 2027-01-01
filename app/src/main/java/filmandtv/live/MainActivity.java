@@ -70,7 +70,7 @@ public class MainActivity extends Activity {
         corners = new Corners(this);
         picture.addView(corners, new FrameLayout.LayoutParams(-1, -1));
         page.addView(picture);
-        bar = new Bar(this, look, guide);
+        bar = new Bar(this, look, guide, () -> watch.labels());
         bar.setVisibility(View.GONE);
         page.addView(bar, new FrameLayout.LayoutParams(-1, -1));
         panel = new Panel(this, look, guide);
@@ -127,7 +127,7 @@ public class MainActivity extends Activity {
         later.postDelayed(begin, wait);
     }
 
-    private final Runnable begin = new Runnable() { @Override public void run() { if (going && playing != null) watch.play(playing); } };
+    private final Runnable begin = new Runnable() { @Override public void run() { if (going && playing != null) watch.play(playing, Playlist.copies(lists.all, playing)); } };
 
     /** To the next channel of the group, or the one before. */
     private void step(int by) {
@@ -145,7 +145,7 @@ public class MainActivity extends Activity {
         if (playing == null) return;
         bar.show(playing);
         later.removeCallbacks(unbar);
-        later.postDelayed(unbar, 5000);
+        later.postDelayed(unbar, 7000);
     }
 
     // ---- the two ways it looks
@@ -240,7 +240,7 @@ public class MainActivity extends Activity {
             if (one != null) { play(one, 0); about(); }
             return;
         }
-        if (full) { toGuide(); return; }
+        if (full) { if (bar.open()) { later.removeCallbacks(unbar); bar.hide(); } else about(); return; }
         if (grid.onTabs()) { grid.key(KeyEvent.KEYCODE_DPAD_DOWN); return; }
         Channel one = grid.channel();
         if (one == null) return;
@@ -271,7 +271,10 @@ public class MainActivity extends Activity {
         Channel one = panel.open() ? panel.channel() : full ? playing : grid.channel();
         if (one == null || !full && grid.onTabs()) return;
         boolean mine = lists.favourite(one);
-        new AlertDialog.Builder(this).setTitle(one.name).setItems(new String[] {mine ? "Remove from Favourites" : "Add to Favourites"}, (d, n) -> {
+        boolean more = playing != null && one.key.equals(playing.key) && watch.others();
+        String star = mine ? "Remove from Favourites" : "Add to Favourites";
+        new AlertDialog.Builder(this).setTitle(one.name).setItems(more ? new String[] {"Try another stream", star} : new String[] {star}, (d, n) -> {
+            if (more && n == 0) { panel.close(); watch.other(); return; }
             lists.favourite(one, !mine);
             if (!lists.groups.containsKey(group)) group = one.group;
             panel.close();
@@ -442,7 +445,7 @@ public class MainActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         going = true;
-        if (playing != null) { watch.play(playing); watch.resume(); }
+        if (playing != null) { watch.play(playing, Playlist.copies(lists.all, playing)); watch.resume(); }
         if (refreshed == 0) refreshed = SystemClock.elapsedRealtime() - REFRESH;
         later.removeCallbacks(minute);
         later.postDelayed(minute, 3000);  // the channel first

@@ -54,6 +54,29 @@ final class Playlist {
         return last < 0 ? "" : line.substring(last + 2).trim();
     }
 
+    /** A channel's name without what only says how good the stream is. */
+    static String plain(String name) {
+        return name.toLowerCase(java.util.Locale.ROOT).replaceAll("[\\[\\](){}|•*]", " ").replaceAll("(?<![\\p{L}\\p{N}+])(uhd|fhd|qhd|hd|sd|4k|8k|hevc|h\\.?26[45]|x26[45]|hdr|raw|vip|backup|back up|alt|alternative|\\d{3,4}[pi]|[256][05] ?fps)(?![\\p{L}\\p{N}])", " ").replaceAll("[\\s:_-]+$", "").replaceAll("\\s+", " ").trim();
+    }
+
+    /** The streams of the same channel: the chosen one, then the others of its group that come after it, then the rest. */
+    static List<Channel> copies(List<Channel> all, Channel one) {
+        List<Channel> here = new ArrayList<>(), elsewhere = new ArrayList<>(), copies = new ArrayList<>();
+        String name = plain(one.name);
+        int from = 0;
+        for (Channel each : all) {
+            if (each.key.equals(one.key)) { from = here.size(); continue; }
+            if (name.isEmpty() || !each.id.equals(one.id) || !plain(each.name).equals(name) || one.id.isEmpty() && !each.group.equals(one.group)) continue;
+            if (each.url.equals(one.url)) continue;
+            (each.group.equals(one.group) ? here : elsewhere).add(each);
+        }
+        copies.add(one);
+        copies.addAll(here.subList(from, here.size()));
+        copies.addAll(here.subList(0, from));
+        copies.addAll(elsewhere);
+        return copies;
+    }
+
     static Map<String, List<Channel>> groups(List<Channel> all) {
         Map<String, List<Channel>> groups = new LinkedHashMap<>();
         for (Channel one : all) groups.computeIfAbsent(one.group, g -> new ArrayList<>()).add(one);
