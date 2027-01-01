@@ -179,6 +179,8 @@ public class MainActivity extends Activity {
         Channel last = lists.find(playing != null ? playing.key : lists.last("channel"));
         if (group.isEmpty()) group = lists.last("group");
         if (!lists.groups.containsKey(group)) group = last != null ? last.group : lists.groups.isEmpty() ? "" : lists.groups.keySet().iterator().next();
+        if (!lists.groups.containsKey(group) && !lists.groups.isEmpty()) group = lists.groups.keySet().iterator().next();
+        if (!lists.back.isEmpty()) { Toast.makeText(this, String.join(", ", lists.back) + (lists.back.size() > 1 ? " are" : " is") + " back, with new streams", Toast.LENGTH_LONG).show(); lists.back.clear(); }
         List<Channel> here = lists.groups.get(group);
         if (last == null && playing == null && here != null) last = here.get(0);
         boolean browsing = playing != null && !full;
@@ -196,7 +198,7 @@ public class MainActivity extends Activity {
         later.postDelayed(begin, wait);
     }
 
-    private final Runnable begin = new Runnable() { @Override public void run() { if (going && playing != null) { grid.playing(playing.key); watch.play(playing, Playlist.copies(lists.all, playing)); } } };
+    private final Runnable begin = new Runnable() { @Override public void run() { if (going && playing != null) { grid.playing(playing.key); watch.play(playing, Playlist.copies(lists.usable(), playing)); } } };
 
     /** To the next channel of the group, or the one before. */
     private void step(int by) {
@@ -363,7 +365,7 @@ public class MainActivity extends Activity {
             List<Channel> found = new ArrayList<>();
             java.util.Set<String> seen = new java.util.HashSet<>();
             String mine = Playlist.plain(one.name);
-            for (Channel each : lists.all) {
+            for (Channel each : lists.usable()) {
                 String name = Playlist.plain(each.name);
                 if (ids.contains(each.id) && !(each.id.equals(one.id) && name.equals(mine)) && seen.add(each.id + name)) found.add(each);
             }
@@ -382,7 +384,33 @@ public class MainActivity extends Activity {
         }).show();
     }
 
+    /** For a group in the list. */
+    private void groupOptions(String wanted) {
+        if (wanted.isEmpty() || wanted.equals(Lists.FAVOURITES) || lists.groups.size() < 2) return;
+        new AlertDialog.Builder(this).setTitle(wanted).setItems(new String[] {"Hide until its streams change"}, (d, n) -> {
+            later.removeCallbacks(looked);
+            lists.hide(wanted);
+            lists.use(lists.all);
+            if (group.equals(wanted)) group = lists.groups.keySet().iterator().next();
+            grid.fill(lists, lists.groups.containsKey(grid.group()) ? grid.group() : group, null);
+            panel.groups(new ArrayList<>(lists.groups.keySet()), full ? group : grid.group());
+            if (!full) follow();
+            say(wanted + " is hidden");
+        }).show();
+    }
+
+    private void hiddenGroups() {
+        List<String> all = lists.hidden();
+        new AlertDialog.Builder(this).setTitle("Bring back").setItems(all.toArray(new String[0]), (d, n) -> {
+            lists.unhide(all.get(n));
+            lists.use(lists.all);
+            filled();
+            say(all.get(n) + " is back");
+        }).show();
+    }
+
     private void options() {
+        if (panel.open() && panel.ofGroups()) { groupOptions(panel.group()); return; }
         Channel one = panel.open() ? panel.channel() : full ? playing : grid.channel();
         if (one != null) also(one, others -> options(one, others));
     }
@@ -432,13 +460,20 @@ public class MainActivity extends Activity {
     }
 
     private void settings() {
-        new AlertDialog.Builder(this).setTitle("Live TV " + version()).setItems(new String[] {"Playlist 1:   " + site(lists.link(0)), "Playlist 2:   " + site(lists.link(1)), "Match the TV to the picture:   " + (setting("matching", true) ? "On" : "Off"), "Hide event channels with nothing on:   " + (lists.hiding() ? "On" : "Off"), "Refresh the channels and guide"}, (d, n) -> {
-            if (n < 2) { setup(n); return; }
-            if (n == 2) { flip("matching", true); say(setting("matching", true) ? "The TV will match each channel" : "The TV will stay as it is"); return; }
-            if (n == 3) { flip("hiding", true); lists.use(lists.all); filled(); return; }
-            say("Refreshing");
-            refresh(true);
-        }).show();
+        List<String> names = new ArrayList<>();
+        List<Runnable> does = new ArrayList<>();
+        names.add("Playlist 1:   " + site(lists.link(0)));
+        does.add(() -> setup(0));
+        names.add("Playlist 2:   " + site(lists.link(1)));
+        does.add(() -> setup(1));
+        names.add("Match the TV to the picture:   " + (setting("matching", true) ? "On" : "Off"));
+        does.add(() -> { flip("matching", true); say(setting("matching", true) ? "The TV will match each channel" : "The TV will stay as it is"); });
+        names.add("Hide event channels with nothing on:   " + (lists.hiding() ? "On" : "Off"));
+        does.add(() -> { flip("hiding", true); lists.use(lists.all); filled(); });
+        if (!lists.hidden().isEmpty()) { names.add("Hidden groups…"); does.add(this::hiddenGroups); }
+        names.add("Refresh the channels and guide");
+        does.add(() -> { say("Refreshing"); refresh(true); });
+        new AlertDialog.Builder(this).setTitle("Live TV " + version()).setItems(names.toArray(new String[0]), (d, n) -> does.get(n).run()).show();
     }
 
     // ---- typing in a playlist

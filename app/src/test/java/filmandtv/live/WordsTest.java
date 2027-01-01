@@ -184,4 +184,17 @@ public class WordsTest {
         assertEquals("UK | Sky Sports F1", sky.name);
         assertFalse(Names.idle(sky, true, false, 1798833600000L));
     }
+
+    @Test public void groupChanges() {
+        java.util.Set<String> then = new java.util.HashSet<>();
+        List<String> now = new java.util.ArrayList<>();
+        for (int n = 1; n <= 20; n++) { then.add("UEFA | " + n + " - A v B"); now.add("UEFA | " + n + " - A v B"); }
+        assertFalse(Lists.changed(then, now));
+        now.set(0, "UEFA | 1 - C v D");
+        assertFalse(Lists.changed(then, now));
+        now.remove(5);
+        assertFalse(Lists.changed(then, now));
+        for (int n = 1; n < 6; n++) now.set(n, "UEFA | " + n + " - E v F");
+        assertTrue(Lists.changed(then, now));
+    }
 }

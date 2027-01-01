@@ -27,12 +27,14 @@ final class Lists {
     static final String FAVOURITES = "Favourites";
     private final SharedPreferences settings;
     private final File folder;
+    private final SharedPreferences away;  // the groups that are hidden until they change, with the names they had
     List<Channel> all = new ArrayList<>();
     Map<String, List<Channel>> groups = new LinkedHashMap<>();
 
     Lists(Context context) {
         settings = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
         folder = context.getFilesDir();
+        away = context.getSharedPreferences("away", Context.MODE_PRIVATE);
     }
 
     String link(int slot) { return settings.getString("list" + slot, ""); }
@@ -111,6 +113,7 @@ final class Lists {
                 if (slot == 0) first.add(one.group);
                 else if (first.contains(one.group)) one.group += " (2)";
                 one.key = Integer.toHexString(one.url.hashCode()) + "-" + Integer.toHexString(one.name.hashCode());
+                one.raw = one.name;
                 Names.tidy(one);
                 both.add(one);
             }
@@ -124,14 +127,54 @@ final class Lists {
 
     void events(Set<String> known, Set<String> busy) { this.known = known; this.busy = busy; }
 
+    private List<Channel> here = new ArrayList<>();  // all but those of hidden groups
+    final List<String> back = new ArrayList<>();  // groups that have just come back
+
+    /** The channels that may be offered. */
+    List<Channel> usable() { return here; }
+
+    void hide(String group) {
+        Set<String> names = new HashSet<>();
+        for (Channel one : all) if (one.group.equals(group)) names.add(one.raw);
+        if (!names.isEmpty()) away.edit().putStringSet(group, names).apply();
+    }
+
+    void unhide(String group) { away.edit().remove(group).apply(); }
+
+    List<String> hidden() {
+        List<String> names = new ArrayList<>(away.getAll().keySet());
+        names.sort(String.CASE_INSENSITIVE_ORDER);
+        return names;
+    }
+
+    /** Whether a group has new things on: one name in five or more is another than when it was hidden. */
+    static boolean changed(Set<String> then, List<String> now) {
+        int others = 0;
+        for (String one : now) if (!then.contains(one)) others++;
+        return others > 0 && others * 5 >= now.size();
+    }
+
+    private void present() {
+        Map<String, List<String>> names = new LinkedHashMap<>();
+        for (Channel one : all) names.computeIfAbsent(one.group, g -> new ArrayList<>()).add(one.raw);
+        Set<String> gone = new HashSet<>();
+        for (String group : hidden()) {
+            List<String> now = names.get(group);
+            if (now != null && changed(away.getStringSet(group, new HashSet<>()), now)) { unhide(group); back.add(group); }
+            else gone.add(group);
+        }
+        here = new ArrayList<>();
+        for (Channel one : all) if (!gone.contains(one.group)) here.add(one);
+    }
+
     boolean hiding() { return settings.getBoolean("hiding", true); }
 
     /** All but the places for events that have none. */
     private List<Channel> shown(String watching) {
-        if (!hiding()) return all;
+        if (!hiding()) return here;
         List<Channel> shown = new ArrayList<>();
         long now = System.currentTimeMillis();
-        for (Channel one : all) if (one.key.equals(watching) || !Names.idle(one, known.contains(one.id), busy.contains(one.id), now)) shown.add(one);
+        for (Channel one : here) if (one.key.equals(watching) || !Names.idle(one, known.contains(one.id), busy.contains(one.id), now)) shown.add(one);
         return shown;
     }
 
@@ -139,6 +182,7 @@ final class Lists {
 
     private void use(List<Channel> channels, String watching) {
         all = channels;
+        present();
         Map<String, List<Channel>> made = new LinkedHashMap<>();
         List<Channel> mine = new ArrayList<>();
         for (String key : favourites()) { Channel one = find(key); if (one != null && !mine.contains(one)) mine.add(one); }
