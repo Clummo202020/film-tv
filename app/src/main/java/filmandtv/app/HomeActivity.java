@@ -381,8 +381,12 @@ public class HomeActivity extends Activity {
         }
         names.add("OpenSubtitles account:   " + (new OpenSub(this).ready() ? held.getString("os_user", "") : "Not set up"));
         actions.add(this::account);
+        names.add("Library folders...");
+        actions.add(() -> Edits.folders(this, () -> { load(); scan(true); }));
         names.add("Scan for changes");
         actions.add(() -> scan(true));
+        names.add("Delete watched files...");
+        actions.add(() -> Edits.watched(this, this::load));
         names.add("Fanart.tv personal key:   " + (held.getString("fanart_key", "").isEmpty() ? "None" : "Set"));
         actions.add(() -> {
             EditText typed = new EditText(this);
@@ -411,6 +415,13 @@ public class HomeActivity extends Activity {
             load();
         });
         if (item.percent > 0) { names.add("Clear progress"); actions.add(() -> { history.clear(item); load(); }); }
+        if (ExtrasActivity.has(item)) { names.add("Change artwork..."); actions.add(() -> Edits.artwork(this, item, this::load)); }
+        if (item.recorded && !item.isShow()) {
+            names.add("Which episode is this?");
+            actions.add(() -> Edits.episode(this, item, this::load));
+            names.add("Picture from recording...");
+            actions.add(() -> Edits.frame(this, item, this::load));
+        }
         names.add("Fix match...");
         actions.add(() -> fix(item));
         names.add("Scan for changes");

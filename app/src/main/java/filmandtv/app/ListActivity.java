@@ -154,6 +154,7 @@ public class ListActivity extends Activity {
         actions.add(() -> { if (item.isShow()) history.markAll(Library.get().episodes(item.id, null), !item.watched); else history.mark(item, !item.watched); });
         if (item.percent > 0) { names.add("Clear progress"); actions.add(() -> history.clear(item)); }
         if (ExtrasActivity.has(item)) { names.add("Extras"); actions.add(() -> ExtrasActivity.open(this, item)); }
+        if (ExtrasActivity.has(item)) { names.add("Change artwork..."); actions.add(() -> Edits.artwork(this, item, this::load)); }
         if (!item.isShow()) { names.add("Delete..."); actions.add(() -> Removal.ask(this, item, "Delete this?", this::load)); }
         new AlertDialog.Builder(this).setTitle(item.title).setItems(names.toArray(new String[0]), (d, n) -> { actions.get(n).run(); load(); }).show();
     }

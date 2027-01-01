@@ -119,6 +119,37 @@ final class Mkv {
         return found;
     }
 
+    /** Reads what the player will want first, so that the drive has it at hand: the start, the index, and where it will go on from. */
+    static void warm(File film, double place) {
+        long size = film.length();
+        try (RandomAccessFile file = new RandomAccessFile(film, "r")) {
+            byte[] some = new byte[1 << 20];
+            long[] head = new long[3];
+            read(file, some, 0, 4);
+            if (film.getName().toLowerCase(Locale.UK).endsWith(".mkv")) {
+                element(file, 0, head);
+                element(file, head[2] + head[1], head);
+                long base = head[2], at = base;
+                for (int n = 0; n < 12 && at < size - 16; n++) {
+                    element(file, at, head);
+                    if (head[0] == 0x1F43B675L || head[1] < 0) break;
+                    if (head[0] == 0x114D9B74L && head[1] <= LIMIT) {
+                        Long index = places(bytes(file, head), base).get(0x1C53BB6BL);
+                        if (index != null && index > 0 && index < size - 16) { element(file, index, head); read(file, some, index, (int) Math.min(16, head[1] / some.length + 1)); }
+                        break;
+                    }
+                    at = head[2] + head[1];
+                }
+            }
+            if (place > 0) read(file, some, (long) (size * Math.min(0.99, place)), 8);
+        } catch (IOException | RuntimeException e) { /* the player will read it in its own time */ }
+    }
+
+    private static void read(RandomAccessFile file, byte[] into, long at, int times) throws IOException {
+        file.seek(at);
+        for (int n = 0; n < times && file.read(into) > 0; n++) { /* only to have it in memory */ }
+    }
+
     /** Some of the parts that come before the film itself, or that the file says are elsewhere. */
     private static Map<Long, byte[]> parts(File film, long... wanted) throws IOException {
         Map<Long, byte[]> found = new HashMap<>();

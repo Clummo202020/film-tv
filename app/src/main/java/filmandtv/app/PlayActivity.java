@@ -68,6 +68,7 @@ public class PlayActivity extends Activity implements AnalyticsListener {
     private AudioSink.AudioTrackConfig output;
     private String decoder = "", problem = "", voices = "", tv = "", before = "";
     private float rate;
+    private boolean sure;  // the file says what its frame rate is
     private volatile boolean measured;
     private int frames;
     private long firstFrame, lastFrame = Long.MIN_VALUE;
@@ -128,12 +129,16 @@ public class PlayActivity extends Activity implements AnalyticsListener {
         before = FrameRate.now(this);
         File film = new File(item.path);
         new Thread(() -> {
-            float found = FrameRate.inFile(film);
+            float inside = FrameRate.inFile(film), held = getSharedPreferences("rates", MODE_PRIVATE).getFloat(item.recorded ? "recordings" : film.getName(), 0);
+            float found = inside > 0 ? inside : held;  // television keeps to one rate, so it will be as it was the last time
+            long start = getIntent().getLongExtra("start", 0);
+            new Thread(() -> Mkv.warm(film, start > 0 && item.percent > 0 ? item.percent / 100.0 : 0)).start();
             inFile = Mkv.tracks(film);
             beside = OpenSub.beside(this, film);
             runOnUiThread(() -> {
                 if (isDestroyed() || isFinishing()) return;
                 rate = found;
+                sure = inside > 0;
                 matching = Library.get().setting("matching");
                 if (!matching) { tv = "matching is off"; begin(view, film); }
                 else FrameRate.match(this, found, what -> { tv = what; begin(view, film); });
@@ -254,7 +259,7 @@ public class PlayActivity extends Activity implements AnalyticsListener {
         }
         player.setMediaItem(MediaItem.fromUri(Uri.fromFile(film)), getIntent().getLongExtra("start", 0));
         player.setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF);
-        if (rate == 0) player.setVideoFrameMetadataListener((time, release, format, media) -> measure(time));
+        if (!sure) player.setVideoFrameMetadataListener((time, release, format, media) -> measure(time));
         player.prepare();
         player.play();
         savedAt = SystemClock.elapsedRealtime();
@@ -274,6 +279,8 @@ public class PlayActivity extends Activity implements AnalyticsListener {
         float found = FrameRate.usual(1e6 * (frames - 1) / (lastFrame - firstFrame));
         later.post(() -> {
             if (player == null) return;
+            if (found > 0) getSharedPreferences("rates", MODE_PRIVATE).edit().putFloat(item.recorded ? "recordings" : new File(item.path).getName(), found).apply();
+            if (found > 0 && found == rate) return;
             rate = found;
             if (!matching) return;
             if (found == 0) { tv = "no steady frame rate"; return; }

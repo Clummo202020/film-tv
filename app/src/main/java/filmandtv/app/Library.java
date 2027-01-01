@@ -74,6 +74,23 @@ final class Library {
 
     static synchronized Library get() { return now; }
 
+    /** [[folder, name, whether it is to watch again]] in the order of the home screen. */
+    JSONArray sections() { return data.optJSONArray("sections") == null ? new JSONArray() : data.optJSONArray("sections"); }
+
+    /** What has been watched and is not in a folder of things to watch again. */
+    List<Item> finished() {
+        Set<String> again = new HashSet<>();
+        for (int n = 0; n < sections().length(); n++) if (sections().optJSONArray(n).optBoolean(2)) again.add(sections().optJSONArray(n).optString(0));
+        Map<String, History.Row> seen = history.rows();
+        List<Item> found = new ArrayList<>();
+        for (String kind : new String[] {"movie", "tv"}) for (File1 file : files(kind, null)) {
+            if (again.contains(file.entry.optString("root"))) continue;
+            Item item = kind.equals("tv") ? episode(file, seen) : film(file, seen);
+            if (item.watched) found.add(item);
+        }
+        return found;
+    }
+
     /** Something that came with the copy from Kodi, or null. */
     Object held(String name) { return data.opt(name); }
 
@@ -331,6 +348,7 @@ final class Library {
         item.root = entry.optString("root");
         if (item.fanart.isEmpty()) item.fanart = item.poster.isEmpty() ? "frame:" + entry.optString("path") : item.poster;
         if (item.poster.isEmpty()) item.poster = item.fanart;
+        if (!entry.optString("picture").isEmpty() && new File(entry.optString("picture")).exists()) { item.spare = item.fanart; item.fanart = entry.optString("picture"); }  // chosen from the recording
     }
 
     private Item film(File1 file, Map<String, History.Row> seen) {

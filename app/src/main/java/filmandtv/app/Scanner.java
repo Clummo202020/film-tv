@@ -207,7 +207,7 @@ final class Scanner {
     private boolean place(Iterable<JSONObject> files) throws JSONException {
         Map<String, List<JSONObject>> shows = new LinkedHashMap<>();
         for (JSONObject file : files) {
-            if (file.optInt("season") == Names.DATED && file.has("recorded") && !unknown(file)) shows.computeIfAbsent(file.optString("id"), k -> new ArrayList<>()).add(file);
+            if (file.optInt("season") == Names.DATED && file.has("recorded") && !file.optBoolean("chosen") && !unknown(file)) shows.computeIfAbsent(file.optString("id"), k -> new ArrayList<>()).add(file);
         }
         boolean placed = false;
         for (Map.Entry<String, List<JSONObject>> show : shows.entrySet()) {
@@ -293,6 +293,27 @@ final class Scanner {
             if (problem.isEmpty()) library.replace(context, data.put("files", left));
             Log.i("FilmTV", "delete: " + (problem.isEmpty() ? "done" : problem));
             return problem;
+        } finally { busy.set(false); }
+    }
+
+    static Tmdb tmdb(Context context) {
+        SharedPreferences settings = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
+        return new Tmdb(settings.getString("tmdb_base", Tmdb.BASE), settings.getString("tmdb_key", ""), settings.getString("region", "GB"));
+    }
+
+    interface Change { void to(JSONObject data, Tmdb tmdb) throws IOException, JSONException; }
+
+    /** Changes the library, between scans. Returns what went wrong, or "". */
+    static String edit(Context context, Change what) throws IOException, JSONException {
+        for (int n = 0; n < 60 && !busy.compareAndSet(false, true); n++) {
+            if (n == 59) return "The app is still looking for changes. Try again in a moment.";
+            android.os.SystemClock.sleep(500);
+        }
+        try {
+            JSONObject data = Library.get().copy();
+            what.to(data, tmdb(context));
+            Library.get().replace(context, data);
+            return "";
         } finally { busy.set(false); }
     }
 

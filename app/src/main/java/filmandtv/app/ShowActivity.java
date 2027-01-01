@@ -179,6 +179,12 @@ public class ShowActivity extends Activity {
         if (!before.isEmpty()) { names.add("Mark all before this as watched"); actions.add(() -> history.markAll(before, true)); }
         if (item.percent > 0) { names.add("Clear progress"); actions.add(() -> history.clear(item)); }
         if (ExtrasActivity.has(item)) { names.add("Extras"); actions.add(() -> ExtrasActivity.open(this, item)); }
+        if (item.recorded) {
+            names.add("Which episode is this?");
+            actions.add(() -> Edits.episode(this, item, () -> load(false)));
+            names.add("Picture from recording...");
+            actions.add(() -> Edits.frame(this, item, () -> load(false)));
+        }
         names.add("Delete...");
         actions.add(() -> Removal.ask(this, item, "Delete this?", () -> load(false)));
         new AlertDialog.Builder(this).setTitle(item.heading).setItems(names.toArray(new String[0]), (d, n) -> { actions.get(n).run(); load(false); }).show();

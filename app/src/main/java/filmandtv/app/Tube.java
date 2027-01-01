@@ -10,16 +10,8 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.util.Log;
-import android.view.Gravity;
-import android.view.View;
-import android.view.ViewGroup;
-import android.widget.ArrayAdapter;
 import android.widget.EditText;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 import android.widget.Toast;
-import com.bumptech.glide.Glide;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -574,33 +566,16 @@ final class Tube {
                 if (names.isEmpty()) { say(on, "No pictures could be found."); return; }
                 names.add("The usual background");
                 pictures.add("");
-                float scale = on.getResources().getDisplayMetrics().widthPixels / 1920f;
-                ArrayAdapter<String> adapter = new ArrayAdapter<String>(on, 0, names) {
-                    @Override public View getView(int n, View old, ViewGroup parent) {
-                        LinearLayout line = new LinearLayout(on);
-                        line.setGravity(Gravity.CENTER_VERTICAL);
-                        line.setPadding(Math.round(44 * scale), Math.round(12 * scale), Math.round(30 * scale), Math.round(12 * scale));
-                        ImageView picture = new ImageView(on);
-                        picture.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                        line.addView(picture, new LinearLayout.LayoutParams(Math.round(256 * scale), Math.round(144 * scale)));
-                        if (!pictures.get(n).isEmpty()) Glide.with(on).load(at(pictures.get(n))).into(picture);
-                        TextView words = new TextView(on);
-                        words.setText(names.get(n));
-                        words.setTextColor(Look.WHITE);
-                        words.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 30 * scale);
-                        words.setPadding(Math.round(30 * scale), 0, 0, 0);
-                        line.addView(words);
-                        return line;
-                    }
-                };
-                new AlertDialog.Builder(on).setTitle("Choose a background").setAdapter(adapter, (d, n) -> {
+                List<String> shown = new ArrayList<>();
+                for (String one : pictures) shown.add(one.isEmpty() ? "" : at(one));
+                Edits.pictures(on, "Choose a background", names, shown, true, n -> {
                     try {
                         JSONObject chosen = new JSONObject(part("concert_backgrounds").toString());
                         if (pictures.get(n).isEmpty()) chosen.remove(item.video.optString("id")); else chosen.put(item.video.optString("id"), pictures.get(n));
                         keep("concert_backgrounds", chosen);
                     } catch (JSONException e) { Log.e("FilmTV", "background", e); }
                     then.run();
-                }).show();
+                });
             });
         }).start();
     }
