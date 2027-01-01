@@ -361,7 +361,7 @@ final class Library {
         int year = info.optInt("year", file.entry.optInt("year"));
         item.heading = join(year > 0 ? String.valueOf(year) : "", list(info.optJSONArray("genres"), 3));
         state(item, seen);
-        item.details = join(minutes(info.optInt("minutes")), rating(info), info.optString("certificate"), item.percent > 0 ? item.percent + "% watched" : "", Tech.of(item.path));
+        item.details = join(minutes(info.optInt("minutes")), rating(info), item.percent > 0 ? item.percent + "% watched" : "", Tech.of(item.path));
         return item;
     }
 
