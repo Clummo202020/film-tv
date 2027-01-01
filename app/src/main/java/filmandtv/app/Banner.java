@@ -29,21 +29,21 @@ import java.util.Iterator;
 import java.util.Map;
 
 /**
- * One row as a wide banner: the picture of the title it is on, which fades out to the left under the details, and a
- * strip of small pictures along the bottom. While the row above is in use, only a logo and stars are over the picture.
+ * One row, as the picture of the title it is on, which fades out to the left under the details, with a strip of small
+ * pictures along the bottom. It has the whole screen, or a little less when the strip of tiles is to go under it.
  * Sizes are those of a 1920 x 1080 screen.
  */
 final class Banner extends FrameLayout {
-    static final int HIGH = 870;  // from the top of one to the top of the next
-    private static final int TALL = 840, WIDE = 1494, LEFT = 50, STRIP = 606;
-    static final int TILE = 384, LOW = 216, STEP = 412;  // the small pictures, and from one to the next
+    static final int HIGH = 1080, SHORT = 870;
+    private static final int LEFT = 50;
+    private int tall = 1080, wide = 1920, tile = 440, low = 248, step = 470;  // the picture, the small pictures, and from one to the next
+    private boolean small;
     private final Activity activity;
     private final float scale;
     private final Art art;
-    private final FrameLayout words, resting, strip;
-    private final TextView title, heading, details, plot, name, restingTitle;
-    private final ImageView logo, restingLogo;
-    private final Stars stars;
+    private final FrameLayout words, strip;
+    private final TextView title, heading, details, plot, name;
+    private final ImageView logo;
     private final Map<Integer, Tile> tiles = new HashMap<>();
     private final Runnable load = this::picture;
     private Library.Row row;
@@ -58,50 +58,51 @@ final class Banner extends FrameLayout {
         scale = activity.getResources().getDisplayMetrics().widthPixels / 1920f;
         setClipChildren(false);
         art = new Art();
-        addView(art, new LayoutParams(px(1920), px(TALL)));
-
+        addView(art, new LayoutParams(-1, -1));
         words = new FrameLayout(activity);
-        addView(words, new LayoutParams(px(1920), px(TALL)));
+        addView(words, new LayoutParams(-1, -1));
         logo = new ImageView(activity);
         logo.setScaleType(ImageView.ScaleType.MATRIX);
-        place(words, logo, LEFT, 56, 620, 170);
-        title = text(54, Look.WHITE, R.font.inter_bold);
+        title = text(56, Look.WHITE, R.font.inter_bold);
         title.setGravity(Gravity.BOTTOM);
         title.setMaxLines(2);
         title.setEllipsize(TextUtils.TruncateAt.END);
-        place(words, title, LEFT, 56, 900, 170);
         heading = text(30, Look.WHITE, R.font.inter_semibold);
         heading.setSingleLine();
         heading.setEllipsize(TextUtils.TruncateAt.END);
-        place(words, heading, LEFT, 246, 1000, 44);
         details = text(25, Look.GREY, R.font.inter);
         details.setSingleLine();
         details.setEllipsize(TextUtils.TruncateAt.END);
-        place(words, details, LEFT, 293, 1060, 38);
         plot = text(26, Look.WHITE, R.font.inter);
-        plot.setMaxLines(5);
         plot.setEllipsize(TextUtils.TruncateAt.END);
         plot.setLineSpacing(0, 1.08f);
-        place(words, plot, LEFT, 344, 860, 188);
-
-        resting = new FrameLayout(activity);
-        addView(resting, new LayoutParams(px(1920), px(TALL)));
-        restingLogo = new ImageView(activity);
-        restingLogo.setScaleType(ImageView.ScaleType.MATRIX);
-        place(resting, restingLogo, LEFT, 24, 560, 108);
-        restingTitle = text(48, Look.WHITE, R.font.inter_bold);
-        restingTitle.setGravity(Gravity.BOTTOM);
-        restingTitle.setMaxLines(1);
-        restingTitle.setEllipsize(TextUtils.TruncateAt.END);
-        place(resting, restingTitle, LEFT, 24, 1000, 108);
-        stars = new Stars();
-        place(resting, stars, LEFT, 148, 260, 44);
-
-        name = text(30, Look.RED, R.font.inter_bold);
-        place(this, name, LEFT, 548, 1200, 42);
+        name = text(40, Look.WHITE, R.font.inter_bold);
         strip = new FrameLayout(activity);
         strip.setClipChildren(false);
-        place(this, strip, LEFT, STRIP, 1870, 230);
+        arrange(false);
+    }
+
+    /** Puts everything in its place, for the whole screen or for when the tiles go under it. */
+    private void arrange(boolean small) {
+        this.small = small;
+        tall = small ? 840 : 1080;
+        wide = small ? 1494 : 1920;
+        tile = small ? 384 : 440;
+        low = small ? 216 : 248;
+        step = small ? 412 : 470;
+        int top = small ? 46 : 196;
+        words.removeAllViews();
+        removeView(name);
+        removeView(strip);
+        place(words, logo, LEFT, top, 640, 180);
+        place(words, title, LEFT, top, 1000, 180);
+        place(words, heading, LEFT, top + 200, 1000, 44);
+        place(words, details, LEFT, top + 247, 1060, 38);
+        place(words, plot, LEFT, top + 297, 880, 156);
+        plot.setMaxLines(4);
+        place(this, name, LEFT, small ? 538 : 700, 1200, 54);
+        place(this, strip, LEFT, small ? 606 : 776, 1870, low + 14);
+        art.shape();
     }
 
     private int px(float size) { return Math.round(size * scale); }
@@ -126,12 +127,12 @@ final class Banner extends FrameLayout {
     /** Dimmed while the strip below it is in use. */
     void sleep(boolean now) { asleep = now; animate().alpha(now ? 0.45f : 1).setDuration(250); }
 
-    /** Shows a row, at one of its titles. */
-    void show(Library.Row row, int at, boolean live, boolean moving) {
-        boolean fresh = this.row != row, other = this.row == null || !this.row.name.equals(row.name);  // the same row is read again after a scan
+    /** Shows a row, at one of its titles. Small is for when the tiles are to go under it. */
+    void show(Library.Row row, int at, boolean small, boolean moving) {
+        boolean fresh = this.row != row || small != this.small, other = this.row == null || small != this.small || !this.row.name.equals(row.name);  // the same row is read again after a scan
+        if (small != this.small) { clear(); arrange(small); }
         this.row = row;
         name.setText(row.name);
-        live(live, moving && !other);
         if (other) first = Math.max(0, at - 1);
         if (fresh) clear();
         tiles(at, moving && !fresh);
@@ -139,25 +140,13 @@ final class Banner extends FrameLayout {
         if (item == shown && !fresh) return;
         shown = item;
         title.setText(item.title);
-        restingTitle.setText(item.title);
         heading.setText(item.heading);
         details.setText(item.details);
         plot.setText(item.plot);
-        stars.set(item.rating);
         logo(item);
         removeCallbacks(load);
         if (other) { art.empty(); picture(); } else if (!item.fanart.equals(asked) || !art.ready()) postDelayed(load, 150);  // not for each one passed on the way
     }
-
-    private void live(boolean now, boolean moving) {
-        float on = now ? 1 : 0;
-        for (View view : new View[] {words, name, strip, resting}) {
-            float to = view == resting ? 1 - on : on;
-            if (moving) view.animate().alpha(to).setDuration(300); else { view.animate().setListener(null); alpha(view, to); }
-        }
-    }
-
-    private static void alpha(View view, float to) { view.animate().alpha(to).setDuration(0); view.setAlpha(to); }
 
     // ---- the strip
 
@@ -184,14 +173,14 @@ final class Banner extends FrameLayout {
             Tile tile = tiles.get(n);
             if (tile == null) {
                 tile = new Tile(row.items.get(n));
-                LayoutParams spot = new LayoutParams(px(TILE), px(LOW));
-                spot.leftMargin = px(n * STEP);
+                LayoutParams spot = new LayoutParams(px(tile), px(low));
+                spot.leftMargin = px(n * step);
                 strip.addView(tile, spot);
                 tiles.put(n, tile);
             }
             tile.choose(n == at && !asleep);
         }
-        float to = -px(first * STEP);
+        float to = -px(first * step);
         if (moving && Math.abs(first - was) <= 2) strip.animate().translationX(to).setDuration(180);
         else { strip.animate().cancel(); strip.setTranslationX(to); }
     }
@@ -221,16 +210,16 @@ final class Banner extends FrameLayout {
             words.setGravity(Gravity.BOTTOM);
             words.setMaxLines(2);
             words.setEllipsize(TextUtils.TruncateAt.END);
-            place(this, words, 18, 114, TILE - 36, 86);
-            place(this, mark, 18, 120, 224, 80);
+            place(this, words, 18, low - 102, tile - 36, 86);
+            place(this, mark, 18, low - 96, 224, 80);
             if (item.percent > 0) {
                 View all = new View(activity), done = new View(activity);
                 all.setBackgroundColor(0x60FFFFFF);
                 done.setBackgroundColor(Look.RED);
-                place(this, all, 0, LOW - 6, TILE, 6);
-                place(this, done, 0, LOW - 6, Math.max(4, TILE * item.percent / 100), 6);
+                place(this, all, 0, low - 6, tile, 6);
+                place(this, done, 0, low - 6, Math.max(4, tile * item.percent / 100), 6);
             }
-            Look.ask(activity, item.tile.isEmpty() ? item.fanart.replace("/w1280/", "/w780/") : item.tile).override(px(TILE), px(LOW)).into(picture);
+            Look.ask(activity, item.tile.isEmpty() ? item.fanart.replace("/w1280/", "/w780/") : item.tile).override(px(tile), px(low)).into(picture);
             if (!item.logo.isEmpty() && item.tile.isEmpty()) {
                 words.setVisibility(INVISIBLE);
                 Glide.with(activity).load(item.logo).into(new com.bumptech.glide.request.target.DrawableImageViewTarget(mark) {
@@ -268,20 +257,16 @@ final class Banner extends FrameLayout {
     private void logo(Item item) {
         int plain = item.logo.isEmpty() ? VISIBLE : INVISIBLE;
         title.setVisibility(plain);
-        restingTitle.setVisibility(plain);
         logo.setImageDrawable(null);
-        restingLogo.setImageDrawable(null);
         if (item.logo.isEmpty()) return;
-        Glide.with(activity).load(item.logo).into(new CustomTarget<Drawable>(px(620), px(170)) {
+        Glide.with(activity).load(item.logo).into(new CustomTarget<Drawable>(px(640), px(180)) {
             @Override public void onResourceReady(Drawable picture, Transition<? super Drawable> how) {
                 if (shown != item) return;
-                logo.setImageMatrix(fit(picture, 620, 170, 170));
-                restingLogo.setImageMatrix(fit(picture, 560, 108, 108));
+                logo.setImageMatrix(fit(picture, 640, 180, 180));
                 logo.setImageDrawable(picture);
-                restingLogo.setImageDrawable(picture);
             }
-            @Override public void onLoadFailed(Drawable none) { if (shown == item) { title.setVisibility(VISIBLE); restingTitle.setVisibility(VISIBLE); } }
-            @Override public void onLoadCleared(Drawable none) { if (shown == item) { logo.setImageDrawable(null); restingLogo.setImageDrawable(null); } }
+            @Override public void onLoadFailed(Drawable none) { if (shown == item) title.setVisibility(VISIBLE); }
+            @Override public void onLoadCleared(Drawable none) { if (shown == item) logo.setImageDrawable(null); }
         });
     }
 
@@ -290,7 +275,7 @@ final class Banner extends FrameLayout {
         if (activity.isDestroyed() || item == null) return;
         asked = item.fanart;
         if (item.fanart.isEmpty()) { art.set(null); return; }
-        Look.ask(activity, item.fanart).into(new CustomTarget<Bitmap>(px(WIDE), px(TALL)) {  // never cleared, as it may still be fading away
+        Look.ask(activity, item.fanart).into(new CustomTarget<Bitmap>(px(wide), px(tall)) {  // never cleared, as it may still be fading away
             @Override public void onResourceReady(Bitmap picture, Transition<? super Bitmap> how) { if (shown == item) art.set(picture); }
             @Override public void onLoadFailed(Drawable none) {
                 if (shown != item) return;
@@ -310,10 +295,13 @@ final class Banner extends FrameLayout {
         private float mix = 1;
         private ValueAnimator change;
 
-        Art() {
-            super(activity);
-            side.setShader(new LinearGradient(0, 0, px(1500), 0, new int[] {0xFF000000, 0xF2000000, 0xB0000000, 0x30000000, 0x00000000}, new float[] {0, 0.3f, 0.55f, 0.82f, 1}, Shader.TileMode.CLAMP));
-            foot.setShader(new LinearGradient(0, px(400), 0, px(TALL), new int[] {0x00000000, 0xC0000000, 0xFF000000}, new float[] {0, 0.6f, 1}, Shader.TileMode.CLAMP));
+        Art() { super(activity); }
+
+        /** The shades for the size that it is. */
+        void shape() {
+            side.setShader(new LinearGradient(0, 0, px(1500), 0, small ? new int[] {0xFF000000, 0xF2000000, 0xB0000000, 0x30000000, 0x00000000} : new int[] {0xF4000000, 0xD8000000, 0x80000000, 0x20000000, 0x00000000}, new float[] {0, 0.3f, 0.55f, 0.82f, 1}, Shader.TileMode.CLAMP));
+            foot.setShader(new LinearGradient(0, px(small ? 400 : 560), 0, px(tall), small ? new int[] {0x00000000, 0xC0000000, 0xFF000000} : new int[] {0x00000000, 0xA0000000, 0xF0000000}, new float[] {0, 0.6f, 1}, Shader.TileMode.CLAMP));
+            invalidate();
         }
 
         boolean ready() { return now != null; }
@@ -332,7 +320,7 @@ final class Banner extends FrameLayout {
 
         private void draw(Canvas canvas, Bitmap picture, float alpha) {
             if (picture == null || alpha <= 0) return;
-            float wide = px(WIDE), tall = px(TALL), start = px(1920) - wide, size = Math.max(wide / picture.getWidth(), tall / picture.getHeight());
+            float wide = px(Banner.this.wide), tall = px(Banner.this.tall), start = px(1920) - wide, size = Math.max(wide / picture.getWidth(), tall / picture.getHeight());
             float x = (wide - picture.getWidth() * size) / 2, y = (tall - picture.getHeight() * size) / 3;
             paint.setAlpha(Math.round(alpha * 255));
             canvas.save();
@@ -355,42 +343,6 @@ final class Banner extends FrameLayout {
             draw(canvas, now, mix);
             canvas.drawRect(0, 0, getWidth(), getHeight(), side);
             canvas.drawRect(0, 0, getWidth(), getHeight(), foot);
-        }
-    }
-
-    /** Five stars, in halves, from a rating out of ten. */
-    private final class Stars extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final android.graphics.Path star = new android.graphics.Path();
-        private double rating;
-
-        Stars() {
-            super(activity);
-            for (int n = 0; n < 10; n++) {
-                double turn = Math.PI * n / 5 - Math.PI / 2, far = px(20) * (n % 2 == 0 ? 1 : 0.45);
-                float x = px(21) + (float) (Math.cos(turn) * far), y = px(22) + (float) (Math.sin(turn) * far);
-                if (n == 0) star.moveTo(x, y); else star.lineTo(x, y);
-            }
-            star.close();
-        }
-
-        void set(double rating) { this.rating = rating; setVisibility(rating > 0 ? VISIBLE : INVISIBLE); invalidate(); }
-
-        @Override protected void onDraw(Canvas canvas) {
-            long halves = Math.round(rating);
-            for (int n = 0; n < 5; n++) {
-                canvas.save();
-                canvas.translate(px(50) * n, 0);
-                paint.setColor(0x4DFFFFFF);
-                canvas.drawPath(star, paint);
-                long part = halves - 2 * n;
-                if (part > 0) {
-                    if (part == 1) canvas.clipRect(0, 0, px(21), getHeight());
-                    paint.setColor(0xFFF5C542);
-                    canvas.drawPath(star, paint);
-                }
-                canvas.restore();
-            }
         }
     }
 }

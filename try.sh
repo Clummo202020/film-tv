@@ -1,3 +1,4 @@
+[ -f quick ] && exec bash try_short.sh
 mkdir -p shots
 a() { timeout 60 adb "$@" || echo "FAILED: adb $*"; }
 shot() { timeout 30 adb exec-out screencap -p > shots/$1.png; }

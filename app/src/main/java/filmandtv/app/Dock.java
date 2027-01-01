@@ -26,7 +26,7 @@ final class Dock extends FrameLayout {
         super(activity);
         this.activity = activity;
         scale = activity.getResources().getDisplayMetrics().widthPixels / 1920f;
-        name = text(30, R.font.inter_bold);
+        name = text(34, R.font.inter_bold);
         LayoutParams spot = new LayoutParams(-2, px(42));
         spot.leftMargin = px(LEFT);
         spot.topMargin = px(12);
@@ -48,7 +48,7 @@ final class Dock extends FrameLayout {
     /** At is the tile in use, or -1 while the row above is. */
     void show(Library.Row now, int at) {
         name.setText(now.name);
-        name.setTextColor(at < 0 ? Look.GREY : Look.RED);
+        name.setTextColor(at < 0 ? Look.GREY : Look.WHITE);
         if (row != now) {
             row = now;
             tiles.removeAllViews();

@@ -13,13 +13,10 @@ import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
-import android.view.ViewOutlineProvider;
 import android.widget.EditText;
-import android.widget.ImageView;
 import android.widget.TextClock;
 import android.widget.TextView;
 import android.widget.Toast;
-import com.bumptech.glide.Glide;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -28,15 +25,13 @@ import org.json.JSONObject;
 
 /** The home screen: what to watch next as a full screen picture, and a banner for each of the other rows. */
 public class HomeActivity extends Activity {
-    private static final int PEEK = 5;
     private static final long EVERY = 600_000, SOON = 150_000;
     private Look look;
     private List<Library.Row> rows = new ArrayList<>();
     private final Map<String, Integer> places = new HashMap<>();
     private int row;
-    private TextView name, below, message, notice;
+    private TextView name, message, notice;
     private boolean paused;
-    private final ImageView[] posters = new ImageView[PEEK];
     private static final String SPOTLIGHT = "Next Episodes";
     private final Banner[] banners = new Banner[3];  // the one above, the one in use, and the one below
     private Dock dock;
@@ -49,20 +44,8 @@ public class HomeActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         look = new Look(this);
-        name = look.text(36, Look.RED, R.font.inter_bold);
-        look.place(name, 50, 240, 900, 50);
-        below = look.text(24, Look.GREY, R.font.inter);
-        look.place(below, 50, 982, 900, 36);
-        for (int n = 0; n < PEEK; n++) {
-            posters[n] = new ImageView(this);
-            posters[n].setScaleType(ImageView.ScaleType.CENTER_CROP);
-            posters[n].setClipToOutline(true);
-            int curve = look.px(12);
-            posters[n].setOutlineProvider(new ViewOutlineProvider() {
-                @Override public void getOutline(View view, Outline outline) { outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), curve); }
-            });
-            look.place(posters[n], 50 + n * Banner.STEP, 1024, Banner.TILE, Banner.LOW);
-        }
+        name = look.text(44, Look.WHITE, R.font.inter_bold);
+        look.place(name, 50, 228, 1000, 60);
         stage = new android.widget.FrameLayout(this);
         stage.setBackgroundColor(android.graphics.Color.BLACK);
         stage.setAlpha(0f);
@@ -75,7 +58,7 @@ public class HomeActivity extends Activity {
         }
         dock = new Dock(this);
         stage.addView(dock, new android.widget.FrameLayout.LayoutParams(-1, -1));
-        dock.setTranslationY(look.px(2 * Banner.HIGH));
+        dock.setTranslationY(look.px(Banner.SHORT + Banner.HIGH));
         TextClock clock = new TextClock(this);
         clock.setFormat12Hour("EEE d MMM  \u2022  h:mm a");
         clock.setFormat24Hour("EEE d MMM  \u2022  HH:mm");
@@ -216,7 +199,7 @@ public class HomeActivity extends Activity {
         if (spot) { spot(); return; }
         boolean last = more(row);  // the strip is in use, under the banner of the row above it
         int on = last ? row - 1 : row, below = on + 1;
-        boolean moving = by != 0 && seen && on != held, banner = on >= 0 && !spotlight(on), next = below < rows.size() && !more(below);
+        boolean moving = by != 0 && seen && on != held, banner = on >= 0 && !spotlight(on), next = below < rows.size() && !more(below), docked = below < rows.size() && more(below);
         held = on;
         if (moving) {  // they all move up or down one, and the one that goes off comes back on at the other end
             Banner spare = banners[by > 0 ? 0 : 2];
@@ -228,17 +211,16 @@ public class HomeActivity extends Activity {
         }
         for (int n = 0; n < 3; n++) banners[n].sleep(last && n == 1);
         banners[1].setVisibility(banner ? View.VISIBLE : View.INVISIBLE);
-        if (banner) banners[1].show(rows.get(on), at(on), true, seen);
+        if (banner) banners[1].show(rows.get(on), at(on), docked, seen);
         banners[2].setVisibility(next ? View.VISIBLE : View.INVISIBLE);
-        if (next) banners[2].show(rows.get(below), at(below), false, moving);
-        for (int n = 0; n < 3; n++) move(banners[n], n - 1, moving);
-        boolean docked = below < rows.size() && more(below);
+        if (next) banners[2].show(rows.get(below), at(below), below + 1 < rows.size() && more(below + 1), moving);
+        for (int n = 0; n < 3; n++) move(banners[n], Banner.HIGH * (n - 1), moving);
         if (docked) dock.show(rows.get(below), last ? at(row) : -1);
-        move(dock, docked ? 1 : 2, moving);
+        move(dock, docked ? Banner.SHORT : Banner.SHORT + Banner.HIGH, moving);
     }
 
     private void move(View view, int to, boolean moving) {
-        int y = look.px(Banner.HIGH * to);
+        int y = look.px(to);
         if (moving) { view.animate().translationY(y).setDuration(350).setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)); return; }
         if (view.getTranslationY() == y) return;
         view.animate().translationY(y).setDuration(0);
@@ -246,16 +228,8 @@ public class HomeActivity extends Activity {
     }
 
     private void spot() {
-        Library.Row now = rows.get(row), next = rows.get(after(row, 1));
         look.show(item());
-        name.setText(now.name);
-        boolean more = rows.size() > 1;
-        below.setText(more ? next.name : "");
-        for (int n = 0; n < PEEK; n++) {
-            posters[n].setImageDrawable(null);
-            if (more && n < next.items.size()) Look.ask(this, next.items.get(n).fanart.replace("/w1280/", "/w780/")).into(posters[n]);
-            else Glide.with(this).clear(posters[n]);
-        }
+        name.setText(rows.get(row).name);
     }
 
     private void move(int by) {
