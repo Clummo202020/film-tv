@@ -423,6 +423,20 @@ final class YouTube {
         return found;
     }
 
+    /** Channels by a name, a handle such as @name, or a link: [{id, name, picture, about}]. */
+    List<JSONObject> find(String typed) throws IOException, JSONException {
+        typed = typed.trim();
+        Matcher id = Pattern.compile("\\b(UC[\\w-]{22})\\b").matcher(typed), handle = Pattern.compile("@([\\w.-]+)").matcher(typed);
+        List<JSONObject> found = new ArrayList<>();
+        boolean exact = id.find(), named = !exact && handle.find();
+        for (JSONObject one : items(exact ? ask("channels", "part", "snippet", "id", id.group(1)) : named ? ask("channels", "part", "snippet", "forHandle", handle.group(1))
+                : ask("search", "part", "snippet", "type", "channel", "maxResults", "10", "q", typed), "items")) {
+            JSONObject snippet = one.getJSONObject("snippet");
+            found.add(new JSONObject().put("id", exact || named ? one.getString("id") : snippet.getString("channelId")).put("name", snippet.getString("title")).put("picture", picture(snippet)).put("about", text(snippet, "description")));
+        }
+        return found;
+    }
+
     /** The last 50 videos of one channel, for its page. */
     List<JSONObject> latest(JSONObject channel) throws IOException, JSONException {
         Set<String> listed = uploads("UU", channel.getString("id"), 50).keySet();
@@ -438,13 +452,25 @@ final class YouTube {
     }
 
     /** What there is to watch now: {"channels", "videos", "starts", ...}. Held is the result of the last time. */
-    JSONObject channels(String typed, String playlist, JSONObject held, Set<String> seen, Set<String> hidden) throws IOException, JSONException {
+    JSONObject channels(String typed, String playlist, JSONObject held, Set<String> seen, Set<String> hidden) throws IOException, JSONException { return channels(typed, playlist, held, seen, hidden, new ArrayList<>()); }
+
+    /** Added are channels that the user has chosen besides those subscribed to. */
+    JSONObject channels(String typed, String playlist, JSONObject held, Set<String> seen, Set<String> hidden, List<JSONObject> added) throws IOException, JSONException {
         JSONArray asked = new JSONArray().put(typed).put(playlist);
-        String owner = !held.optString("owner").isEmpty() && asked.toString().equals(String.valueOf(held.optJSONArray("asked"))) ? held.getString("owner") : owner(typed, playlist);
-        if (!held.optString("owner").equals(owner)) held = new JSONObject();
+        String owner = !held.optString("owner").isEmpty() && asked.toString().equals(String.valueOf(held.optJSONArray("asked"))) ? held.getString("owner") : "";
+        List<JSONObject> channels = new ArrayList<>();
+        try {
+            if (owner.isEmpty()) owner = owner(typed, playlist);
+            channels = subscriptions(owner);
+        } catch (Problem e) { if (added.isEmpty()) throw e; }  // it can do without
+        if (!held.optString("owner").equals(owner) && added.isEmpty()) held = new JSONObject();
+        Set<String> had = new HashSet<>();
+        for (JSONObject channel : channels) had.add(channel.getString("id"));
+        for (JSONObject channel : added) if (had.add(channel.getString("id"))) channels.add(new JSONObject(channel.toString()));
+        channels.sort(Comparator.comparing(c -> c.optString("name").toLowerCase(Locale.ROOT)));
         Map<String, JSONObject> before = new HashMap<>();
         for (JSONObject channel : items(held, "channels")) before.put(channel.getString("id"), channel);
-        List<JSONObject> channels = subscriptions(owner), wanted = new ArrayList<>();
+        List<JSONObject> wanted = new ArrayList<>();
         JSONObject starts = new JSONObject(), old = held.optJSONObject("starts") == null ? new JSONObject() : held.getJSONObject("starts");
         Set<String> ours = new HashSet<>();
         for (JSONObject channel : channels) {

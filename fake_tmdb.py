@@ -6,7 +6,7 @@ D = "/sdcard/Movies/"
 FILMS = {501: ("Silver Lake", "2022-03-04", 0), 502: ("Silver Lake", "1985-01-01", 4)}
 P = "http://10.0.2.2:8000/pic/"
 GIGS = [("g1", "The Lanterns - Live at Harbour Hall 12/08/2019", "A homecoming show.\n0:00 Intro\n1:10 Salt Road\n6:30 Low Water\n1:20:00 The End"), ("g2", "Mara Quill: Full Concert (2021)", "Filmed by the crowd."), ("g3", "The Lanterns live in Leeds 2023", ""), ("g4", "Private video", "")]
-SUBS = [("UC" + c * 22, n, k) for c, n, k in (("a", "Workshop Diaries", 1), ("b", "Night Trains", 2), ("c", "Quiet Kitchen", 6))]
+SUBS = [("UC" + c * 22, n, k) for c, n, k in (("a", "Workshop Diaries", 1), ("b", "Night Trains", 2), ("c", "Quiet Kitchen", 6), ("d", "Salt & Smoke", 5))]
 def tube(p, q):
     """A reply, or a number for an error."""
     import time
@@ -15,7 +15,9 @@ def tube(p, q):
     if "theaudiodb" in p: return {"artists": [{"strArtist": "The Lanterns", "strArtistLogo": P + "l3.png", "strGenre": "Folk Rock", "strArtistFanart": P + "f4.jpg", "strArtistFanart2": P + "f5.jpg"}]} if "antern" in q["s"][0] else {"artists": None}
     if "deezer" in p: return {"data": []}
     if what == "playlists": return {"items": [{"snippet": {"channelId": "UC" + "z" * 22}}]}
-    if what == "subscriptions": return {"items": [{"snippet": {"title": n, "resourceId": {"channelId": i}, "thumbnails": {"high": {"url": P + "p%d.jpg" % k}}}} for i, n, k in SUBS]}
+    if what == "subscriptions": return {"items": [{"snippet": {"title": n, "resourceId": {"channelId": i}, "thumbnails": {"high": {"url": P + "p%d.jpg" % k}}}} for i, n, k in SUBS[:3]]}
+    if what == "search": return {"items": [{"snippet": {"channelId": "UC" + "d" * 22, "title": "Salt & Smoke", "description": "Slow cooking by the sea, every Friday."}}, {"snippet": {"channelId": "UC" + "e" * 22, "title": "Salt Flats Racing", "description": ""}}]}
+    if what == "channels" and q["part"] == ["snippet"]: return {"items": [{"id": "UC" + "z" * 22, "snippet": {"title": "Andy's TV", "description": ""}}]}
     if what == "channels": return {"items": [{"id": i, "brandingSettings": {"image": {"bannerExternalUrl": P + "f%d.jpg" % k}}} for i, n, k in SUBS[:2]]}
     if what == "playlistItems":
         l = q["playlistId"][0]
@@ -24,7 +26,7 @@ def tube(p, q):
     if what == "videos":
         ids = q["id"][0].split(",")
         if ids[0].startswith("g"): return {"items": [{"id": i, "contentDetails": {"duration": "PT1H22M"}} for i in ids]}
-        return {"items": [{"id": i, "contentDetails": {"duration": "PT18M30S"}, "snippet": {"title": ["Restoring a harbour crane", "Why the line was closed", "One pan, forty minutes"][ord(i[0]) - 97] + ", part %d" % (3 - int(i[1])), "description": "This week: a look at how it was done.\nhttps://example.com", "channelId": "UC" + i[0] * 22, "channelTitle": SUBS[ord(i[0]) - 97][1], "publishedAt": ago(int(i[1]) + ord(i[0]) - 97), "liveBroadcastContent": "none", "thumbnails": {"high": {"url": P + "f%d.jpg" % (3 + ord(i[0]) - 97)}}}} for i in ids]}
+        return {"items": [{"id": i, "contentDetails": {"duration": "PT18M30S"}, "snippet": {"title": ["Restoring a harbour crane", "Why the line was closed", "One pan, forty minutes", "Brisket on the beach"][ord(i[0]) - 97] + ", part %d" % (3 - int(i[1])), "description": "This week: a look at how it was done.\nhttps://example.com", "channelId": "UC" + i[0] * 22, "channelTitle": SUBS[ord(i[0]) - 97][1], "publishedAt": ago(int(i[1]) + ord(i[0]) - 97), "liveBroadcastContent": "none", "thumbnails": {"high": {"url": P + "f%d.jpg" % (3 + ord(i[0]) - 97)}}}} for i in ids]}
     return None
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): open("asked.txt", "a").write(self.path.split("api_key")[0] + "\n")

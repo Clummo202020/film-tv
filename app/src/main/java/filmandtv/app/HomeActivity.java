@@ -375,6 +375,10 @@ public class HomeActivity extends Activity {
             int removed = Tube.get(this).removed();
             if (removed > 0) { names.add("Removed concerts:   " + removed); actions.add(() -> startActivity(new Intent(this, ListActivity.class).putExtra("page", "removed"))); }
         }
+        if (Tube.get(this).hasKey()) {
+            names.add("YouTube account:   " + (Tube.get(this).account().isEmpty() ? "Not known yet" : Tube.get(this).account()));
+            actions.add(() -> Tube.get(this).chooseAccount(this, this::load));
+        }
         names.add("OpenSubtitles account:   " + (new OpenSub(this).ready() ? held.getString("os_user", "") : "Not set up"));
         actions.add(this::account);
         names.add("Scan for changes");

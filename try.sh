@@ -19,7 +19,7 @@ a shell am start -n filmandtv.app/.HomeActivity; sleep 9; shot 01
 again() { a shell am force-stop filmandtv.app; a shell am start -n filmandtv.app/.HomeActivity; sleep 7; }
 a shell "cp /sdcard/Movies/film.mkv /sdcard/Movies/12-8.mkv; cp /sdcard/Movies/film.mkv /sdcard/Movies/24-27.mkv"
 # an OpenSubtitles account, subtitles found by themselves, and some chosen from a list
-again; sleep 8; key DPAD_UP 2; key DPAD_UP 2; shot 89; key DPAD_DOWN 2; key DPAD_LEFT 2; key DPAD_CENTER 2; for n in 1 2 3 4 5 6 7 8 9 10 11 12; do key DPAD_DOWN 0; done; key DPAD_UP 1; key DPAD_UP 1; shot 90; key DPAD_CENTER 3; shot 91; key TAB 1; a shell input text secret1; sleep 1; shot 92; key ENTER 4; shot 93
+again; sleep 8; key DPAD_UP 2; key DPAD_UP 2; shot 89; key DPAD_LEFT 2; key DPAD_CENTER 4; shot 86; key DPAD_CENTER 3; a shell input text salt; key ENTER 1; key BACK 1; key DPAD_DOWN 1; key DPAD_CENTER 4; shot 87; key DPAD_CENTER 9; shot 88; key BACK 3; shot 98; key DPAD_DOWN 2; key DPAD_LEFT 2; key DPAD_CENTER 2; for n in 1 2 3 4 5 6 7 8 9 10 11 12; do key DPAD_DOWN 0; done; key DPAD_UP 1; key DPAD_UP 1; shot 90; key DPAD_CENTER 3; shot 91; key TAB 1; a shell input text secret1; sleep 1; shot 92; key ENTER 4; shot 93
 again; key DPAD_UP 2; key DPAD_UP 2; key DPAD_UP 2; key DPAD_UP 2; key DPAD_RIGHT 2; key DPAD_CENTER 16; shot 94; hold DPAD_CENTER 2; key DPAD_DOWN 1; key DPAD_DOWN 1; shot 95; key DPAD_CENTER 4; shot 96; key DPAD_CENTER 5; shot 97; key BACK 3; a shell "ls /sdcard/Movies | grep srt"
 if [ ! -f quick ]; then
 # a film and an episode arrive, one goes, and one is still arriving

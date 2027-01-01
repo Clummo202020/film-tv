@@ -50,8 +50,8 @@ import org.json.JSONObject;
 
 /** The Concerts and YouTube rows: what is in them, what has been done with them, and opening a video in SmartTube. */
 final class Tube {
-    static final String CONCERT = "concert", VIDEO = "video", PAGE = "page:", RETRY = "retry";
-    private static final String[] KEPT = {"concerts", "concert_artists", "concert_backgrounds", "concert_removed", "channels", "channel_marks"};
+    static final String CONCERT = "concert", VIDEO = "video", PAGE = "page:", RETRY = "retry", ADD = "add";
+    private static final String[] KEPT = {"concerts", "concert_artists", "concert_backgrounds", "concert_removed", "channels", "channel_marks"};  // "channel_added" has those the user has added here, and "account" the name of the account
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.UK);
     private static Tube one;
 
@@ -241,6 +241,9 @@ final class Tube {
         if (page.equals("opened")) { for (JSONObject v : list(part("channel_marks"), "opened")) items.add(video(v, false)); return items; }
         List<JSONObject> channels = list(part("channels"), "channels");
         if (page.equals("channels")) {
+            Item add = page("", "Add a channel...", Library.count(channels.size(), "channel") + (account().isEmpty() ? "" : ", from the account " + account()), "Add any channel by its name, whether you subscribe to it or not. If the account is not the one you watch with, change it in Settings.", "");
+            add.action = ADD;
+            items.add(add);
             if (!list(part("channel_marks"), "opened").isEmpty()) items.add(page("opened", "Recently opened", "", "The last videos that you opened, in case you want one of them again.", ""));
             for (JSONObject one : channels) {
                 boolean off = hidden.contains(one.optString("id"));
@@ -265,6 +268,7 @@ final class Tube {
         if (told) say(on, "Checking YouTube...");
         new Thread(() -> {
             String said = "";
+            int count = -1;
             boolean changed = false;
             try {
                 double now = System.currentTimeMillis() / 1000.0;
@@ -285,7 +289,10 @@ final class Tube {
                     List<String> before = ids(channels);
                     keep("channels", new JSONObject(channels.toString()).put("at", now));
                     JSONObject found;
-                    try { found = tube().channels(settings.getString("channels_owner", ""), playlist(), channels, marks("seen"), marks("hidden")); }
+                    try { found = tube().channels(settings.getString("channels_owner", ""), playlist(), channels, marks("seen"), marks("hidden"), list(data, "channel_added"));
+                        String owner = found.optString("owner");
+                        if (!owner.isEmpty() && !owner.equals(part("account").optString("id"))) for (JSONObject one : tube().find(owner)) keep("account", one);
+                    }
                     catch (YouTube.Problem e) {
                         found = new JSONObject(channels.toString()).put("at", now);
                         if (list(channels, "channels").isEmpty()) found.put("problem", e.getMessage());  // otherwise carry on with what there is
@@ -296,12 +303,13 @@ final class Tube {
                     Set<String> fresh = new HashSet<>(after);
                     fresh.removeAll(before);
                     if (!fresh.isEmpty()) said = join(said, Library.count(fresh.size(), "new video"));
-                    changed |= !after.equals(before) || list(channels, "channels").isEmpty();
+                    count = list(found, "channels").size();
+                    changed |= !after.equals(before) || count != list(channels, "channels").size();
                 }
             } catch (Exception e) { Log.i("FilmTV", "youtube: " + e); if (said.isEmpty()) said = "YouTube could not be reached."; }
             finally { busy.set(false); }
             Log.i("FilmTV", "youtube: " + list(part("concerts"), "videos").size() + " concerts, " + list(part("channels"), "channels").size() + " channels, " + ids(part("channels")).size() + " to watch");
-            String tell = said.isEmpty() ? "Nothing new" : said;
+            String tell = (said.isEmpty() ? "Nothing new" : said) + (count < 0 ? "" : ", from " + Library.count(count, "channel"));
             boolean show = changed;
             on.runOnUiThread(() -> { if (on.isDestroyed()) return; if (told) say(on, tell); if (show) then.run(); });
         }).start();
@@ -380,11 +388,12 @@ final class Tube {
 
     // ---- what the user does
 
-    static boolean owns(Item item) { return item.action.equals(CONCERT) || item.action.equals(VIDEO) || item.action.equals(RETRY) || item.action.startsWith(PAGE); }
+    static boolean owns(Item item) { return item.action.equals(CONCERT) || item.action.equals(VIDEO) || item.action.equals(RETRY) || item.action.equals(ADD) || item.action.startsWith(PAGE); }
 
     private static void say(Activity on, String what) { Toast.makeText(on, what, Toast.LENGTH_LONG).show(); }
 
     void open(Activity on, Item item, Runnable then) {
+        if (item.action.equals(ADD)) { add(on, then); return; }
         if (item.action.equals(RETRY)) { refresh(on, true, then); return; }
         if (item.action.startsWith(PAGE)) { on.startActivity(new Intent(on, ListActivity.class).putExtra("page", item.action.substring(PAGE.length()))); return; }
         String app = "";
@@ -453,9 +462,64 @@ final class Tube {
             names.add(hidden ? "Show this channel in the row" : "Hide this channel from the row");
             actions.add(() -> { change(m -> m.put("hidden", with(m.optJSONArray("hidden"), channel, !hidden))); then.run(); });
             if (page.isEmpty()) { names.add("Check for new videos"); actions.add(() -> refresh(on, true, then)); }
+            List<JSONObject> added = list(data, "channel_added"), left = new ArrayList<>(added);
+            left.removeIf(one -> one.optString("id").equals(channel));
+            if (left.size() < added.size()) { names.add("Remove this channel"); actions.add(() -> { try { keep("channel_added", new JSONArray(left)); } catch (JSONException e) { Log.e("FilmTV", "added", e); } refresh(on, true, then); }); }
         } else if (page.isEmpty()) { names.add("Check for new videos"); actions.add(() -> refresh(on, true, then)); }
         if (names.isEmpty()) { open(on, item, then); return; }
         new AlertDialog.Builder(on).setTitle(item.title).setItems(names.toArray(new String[0]), (d, n) -> actions.get(n).run()).show();
+    }
+
+    String account() { return part("account").optString("name"); }
+    boolean hasKey() { return !key().isEmpty(); }
+
+    /** Lets the user add a channel. */
+    private void add(Activity on, Runnable then) { look(on, "Add a channel", "Its name, or its @handle", one -> {
+        JSONArray all = new JSONArray();
+        for (JSONObject had : list(data, "channel_added")) if (!had.optString("id").equals(one.optString("id"))) all.put(had);
+        one.remove("about");
+        keep("channel_added", all.put(one));
+        refresh(on, true, then);
+    }); }
+
+    /** Lets the user say whose subscriptions to read. */
+    void chooseAccount(Activity on, Runnable then) { look(on, "Your YouTube account", "Your channel's name, or its @handle", one -> {
+        settings.edit().putString("channels_owner", one.getString("id")).apply();
+        refresh(on, true, then);
+    }); }
+
+    private interface Chosen { void is(JSONObject channel) throws JSONException; }
+
+    private void look(Activity on, String title, String hint, Chosen then) {
+        EditText typed = new EditText(on);
+        typed.setHint(hint);
+        typed.setSingleLine();
+        new AlertDialog.Builder(on).setTitle(title).setView(Look.field(on, typed)).setPositiveButton("Search", (d, w) -> {
+            String text = typed.getText().toString().trim();
+            if (text.isEmpty()) return;
+            new Thread(() -> {
+                List<JSONObject> found = new ArrayList<>();
+                String problem = "YouTube has no channel called " + text;
+                try { found = tube().find(text); }
+                catch (YouTube.Problem e) { problem = e.getMessage(); }
+                catch (IOException | JSONException e) { Log.i("FilmTV", "find: " + e); problem = "YouTube could not be reached."; }
+                List<JSONObject> all = found;
+                String said = problem;
+                on.runOnUiThread(() -> {
+                    if (on.isDestroyed()) return;
+                    if (all.isEmpty()) { say(on, said); return; }
+                    CharSequence[] names = new CharSequence[all.size()];
+                    for (int n = 0; n < names.length; n++) {
+                        String name = all.get(n).optString("name"), about = all.get(n).optString("about").replaceAll("\\s+", " ");
+                        android.text.SpannableString one = new android.text.SpannableString(name + (about.isEmpty() ? "" : "\n" + about.substring(0, Math.min(90, about.length()))));
+                        one.setSpan(new android.text.style.ForegroundColorSpan(Look.GREY), name.length(), one.length(), 0);
+                        one.setSpan(new android.text.style.RelativeSizeSpan(0.8f), name.length(), one.length(), 0);
+                        names[n] = one;
+                    }
+                    new AlertDialog.Builder(on).setTitle("Which one?").setItems(names, (x, n) -> { try { then.is(all.get(n)); } catch (JSONException e) { Log.e("FilmTV", "channel", e); } }).show();
+                });
+            }).start();
+        }).show();
     }
 
     private interface Which { boolean is(JSONObject video); }
