@@ -88,7 +88,7 @@ public class ExtrasActivity extends Activity {
         photo.setOutlineProvider(new ViewOutlineProvider() {
             @Override public void getOutline(View view, Outline outline) { outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), curve); }
         });
-        look.place(photo, 50, 116, 224, 336);
+        look.place(photo, 50, 112, 204, 306);
         tabs = new LinearLayout(this);
         look.place(tabs, 980, 62, 900, 60);
         note = look.text(28, Look.GREY, R.font.inter);
@@ -177,7 +177,7 @@ public class ExtrasActivity extends Activity {
             List<Line> lines = new ArrayList<>();
             String problem = "";
             try { lines = pages.get(name).lines(); }
-            catch (Exception e) { Log.i("FilmTV", name + ": " + e); problem = e.getMessage() == null ? "That could not be read." : e.getMessage(); }
+            catch (Exception e) { Log.i("FilmTV", name + ": " + e); problem = e instanceof java.io.IOException && e.getMessage() != null ? e.getMessage() : "That could not be read."; }
             List<Line> found = lines;
             String say = problem;
             runOnUiThread(() -> {

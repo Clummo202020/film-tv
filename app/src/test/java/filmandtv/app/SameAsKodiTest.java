@@ -90,10 +90,10 @@ public class SameAsKodiTest {
     }
 
     @Test public void givesEachSeasonItsOwnBackground() throws Exception {
-        JSONArray fans = new JSONArray("[{\"url\":\"http://f/2low\",\"season\":\"2\",\"likes\":\"1\"},{\"url\":\"http://f/2\",\"season\":\"2\",\"likes\":\"9\"},{\"url\":\"http://f/any\",\"season\":\"all\",\"likes\":\"3\"},{\"url\":\"http://f/9\",\"season\":\"9\",\"likes\":\"3\"}]");
+        JSONArray fans = new JSONArray("[{\"url\":\"http://assets.fanart.tv/2low\",\"season\":\"2\",\"likes\":\"1\"},{\"url\":\"http://assets.fanart.tv/2\",\"season\":\"2\",\"likes\":\"9\"},{\"url\":\"http://assets.fanart.tv/any\",\"season\":\"all\",\"likes\":\"3\"},{\"url\":\"http://assets.fanart.tv/9\",\"season\":\"9\",\"likes\":\"3\"}]");
         Map<Integer, String> stills = new HashMap<>(); stills.put(5, "still5");
         Map<Integer, String> got = Extras.backgrounds(Arrays.asList(1, 2, 3, 4, 5, 6), "main", fans, Arrays.asList("spare"), stills);
-        assertEquals("main", got.get(1)); assertEquals("https://f/2", got.get(2)); assertEquals("spare", got.get(3)); assertEquals("https://f/any", got.get(4)); assertEquals("still5", got.get(5)); assertEquals("main", got.get(6));
+        assertEquals("main", got.get(1)); assertEquals("https://assets.fanart.tv/2", got.get(2)); assertEquals("spare", got.get(3)); assertEquals("https://assets.fanart.tv/any", got.get(4)); assertEquals("still5", got.get(5)); assertEquals("main", got.get(6));
         assertEquals("main", Extras.backgrounds(Arrays.asList(1, 2), "main", null, new ArrayList<>(), new HashMap<>()).get(2));
     }
 }

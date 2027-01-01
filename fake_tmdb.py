@@ -9,7 +9,7 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path); q = parse_qs(u.query); p = u.path; self.log_message()
         if p == "/search/movie": r = {"results": [{"id": i, "title": t, "release_date": d} for i, (t, d, _) in FILMS.items() if t.lower() in q["query"][0].lower()]}
-        elif p.startswith("/search/"): r = {"results": []}
+        elif p.startswith("/search/") and not p.startswith("/search/tmdb/"): r = {"results": []}
         elif p.startswith("/movie/"):
             i = int(p.split("/")[-1]); t, d, n = FILMS[i]; r = {"id": i, "title": t, "release_date": d, "overview": "Found by the app itself.", "genres": [{"name": "Drama"}], "runtime": 99, "vote_average": 6.9, "backdrop_path": D + "f%d.jpg" % n, "poster_path": D + "p%d.jpg" % n}
         elif p == "/tv/13": r = {"id": 13, "name": "Fell & Moor", "images": {"backdrops": [{"file_path": D + "f3.jpg"}, {"file_path": D + "f4.jpg"}]}, "external_ids": {"tvdb_id": 77}, "status": "Ended", "number_of_seasons": 2, "first_air_date": "2022-01-01",

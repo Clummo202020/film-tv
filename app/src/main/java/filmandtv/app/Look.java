@@ -149,7 +149,12 @@ final class Look {
                 back[front].animate().alpha(0).setDuration(450);
                 front = next;
             }
-            @Override public void onLoadFailed(Drawable none) { if (shown == item) back[front].animate().alpha(0).setDuration(450); }
+            @Override public void onLoadFailed(Drawable none) {
+                if (shown != item) return;
+                if (item.spare.isEmpty() || item.spare.equals(item.fanart)) { back[front].animate().alpha(0).setDuration(450); return; }
+                item.fanart = item.spare;
+                page.post(load);
+            }
             @Override public void onLoadCleared(Drawable none) { }
         });
     }

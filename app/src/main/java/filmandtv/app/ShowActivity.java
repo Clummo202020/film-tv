@@ -44,7 +44,7 @@ public class ShowActivity extends Activity {
         }).start();
     }
 
-    private void dress() { for (Item item : all) if (backgrounds.containsKey(item.season)) item.fanart = backgrounds.get(item.season); }
+    private void dress() { for (Item item : all) if (backgrounds.containsKey(item.season)) { if (item.spare.isEmpty()) item.spare = item.fanart; item.fanart = backgrounds.get(item.season); } }
     private static final int POSTERS = 6;
     private final ImageView[] posters = new ImageView[POSTERS];
 

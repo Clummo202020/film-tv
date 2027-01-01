@@ -122,7 +122,7 @@ final class Extras {
         Map<String, Integer> liked = new java.util.HashMap<>();
         for (int n = 0; fans != null && n < fans.length(); n++) {
             JSONObject one = fans.optJSONObject(n);
-            String address = text(one, "url").replaceFirst("^http:", "https:"), season = text(one, "season");
+            String address = text(one, "url").replaceFirst("^http:(?=//[^/]*fanart\\.tv/)", "https:"), season = text(one, "season");
             if (address.isEmpty()) continue;
             if (!season.matches("\\d{1,4}")) { pool.add(address); continue; }
             int number = Integer.parseInt(season), likes = one.optInt("likes");
