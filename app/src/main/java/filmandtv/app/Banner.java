@@ -75,7 +75,8 @@ final class Banner extends FrameLayout {
         place(words, heading, LEFT, 212, 900, 44);
         details = text(25, Look.GREY, R.font.inter);
         details.setSingleLine();
-        place(words, details, LEFT, 258, 900, 38);
+        details.setEllipsize(TextUtils.TruncateAt.END);
+        place(words, details, LEFT, 258, 1060, 38);
         plot = text(26, Look.WHITE, R.font.inter);
         plot.setMaxLines(4);
         plot.setEllipsize(TextUtils.TruncateAt.END);

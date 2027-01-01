@@ -4,7 +4,7 @@ def media3 = decoder.split(/\+/)[0]
 android {
     namespace "filmandtv.app"
     compileSdk 36
-    defaultConfig { applicationId "filmandtv.app"; minSdk 26; targetSdk 29; versionCode 11; versionName "0.11" }
+    defaultConfig { applicationId "filmandtv.app"; minSdk 26; targetSdk 29; versionCode 12; versionName "0.12" }
     signingConfigs { debug { storeFile file(System.getProperty("user.home") + "/filmandtv.keystore"); storePassword "android"; keyAlias "test"; keyPassword "android" } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     testOptions { unitTests.returnDefaultValues = true }

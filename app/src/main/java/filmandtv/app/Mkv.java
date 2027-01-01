@@ -16,7 +16,9 @@ final class Mkv {
 
     static final class Sub {
         long number, uid, lines;
-        boolean forced, deaf, described, commentary, text;
+        long kind, channels = 1, transfer;  // kind 1 is a picture, 2 is sound, 17 is subtitles
+        int width, height;
+        boolean forced, deaf, described, commentary, text, vision;
         String language = "eng", name = "", codec = "";
         boolean english() { return language.toLowerCase(Locale.UK).startsWith("en"); }
     }
@@ -32,6 +34,13 @@ final class Mkv {
 
     /** The sound tracks and subtitles in the file. */
     static List<Sub> tracks(File film) {
+        List<Sub> found = all(film);
+        found.removeIf(track -> track.kind != 2 && track.kind != 0x11);
+        return found;
+    }
+
+    /** Every track in the file. */
+    static List<Sub> all(File film) {
         List<Sub> found = new ArrayList<>();
         if (!film.getName().toLowerCase(Locale.UK).endsWith(".mkv")) return found;
         try {
@@ -42,9 +51,15 @@ final class Mkv {
             children(tracks, 0, tracks.length, (id, data, from, to) -> {
                 if (id != 0xAE) return;
                 Sub sub = new Sub();
-                long[] kind = {0};
                 children(data, from, to, (field, d, a, b) -> {
-                    if (field == 0x83) kind[0] = whole(d, a, b);
+                    if (field == 0x83) sub.kind = whole(d, a, b);
+                    if (field == 0xE0) children(d, a, b, (part, e, q, r) -> {
+                        if (part == 0xB0) sub.width = (int) whole(e, q, r);
+                        if (part == 0xBA) sub.height = (int) whole(e, q, r);
+                        if (part == 0x55B0) children(e, q, r, (colour, f, x, y) -> { if (colour == 0x55BA) sub.transfer = whole(f, x, y); });
+                    });
+                    if (field == 0xE1) children(d, a, b, (part, e, q, r) -> { if (part == 0x9F) sub.channels = whole(e, q, r); });
+                    if (field == 0x41E4) children(d, a, b, (part, e, q, r) -> { if (part == 0x41E7) sub.vision |= whole(e, q, r) == 0x64766343L || whole(e, q, r) == 0x64767643L; });  // dvcC, dvvC
                     if (field == 0xD7) sub.number = whole(d, a, b);
                     if (field == 0x73C5) sub.uid = whole(d, a, b);
                     if (field == 0x55AA) sub.forced = whole(d, a, b) != 0;
@@ -55,8 +70,7 @@ final class Mkv {
                     if (field == 0x536E) sub.name = text(d, a, b);
                     if (field == 0x22B59C) sub.language = text(d, a, b);
                 });
-                if (kind[0] != 0x11 && kind[0] != 2) return;
-                sub.text = kind[0] == 0x11;
+                sub.text = sub.kind == 0x11;
                 Long count = lines.get(sub.uid);
                 sub.lines = count == null ? 0 : sub.codec.contains("PGS") ? count / 2 : count;  // pictures count when they come and when they go
                 found.add(sub);

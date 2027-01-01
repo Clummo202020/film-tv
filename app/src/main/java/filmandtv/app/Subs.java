@@ -7,6 +7,8 @@ import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.ExoPlayer;
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -19,7 +21,8 @@ final class Subs {
     private static final long BACK = 15000, AFTER = 4000;
 
     private static final class Track {
-        Tracks.Group group;
+        Tracks.Group group;  // null for a file beside the video
+        List<Srt.Line> said;
         String language, name, kind;
         boolean partial, deaf;
         long lines;
@@ -38,7 +41,69 @@ final class Subs {
     private String mode = "", why = "";
     private long until;
 
-    Subs(ExoPlayer player, List<Mkv.Sub> inFile) { this.player = player; for (Mkv.Sub sub : inFile) if (sub.text) this.inFile.add(sub); show(-1); }
+    /** Files are the subtitle files beside the video. */
+    Subs(ExoPlayer player, List<Mkv.Sub> inFile, List<File> files) {
+        this.player = player;
+        for (File file : files) { Track track = read(file); if (track != null) beside.add(track); }
+        begin(inFile);
+    }
+
+    private static Track read(File file) {
+        try {
+            Track track = new Track();
+            String name = file.getName().toLowerCase(Locale.UK).replaceFirst("\\.srt$", "");
+            track.said = Srt.read(Srt.text(Library.read(file)));
+            track.partial = name.matches(".*[. _-](forced|foreign)([. _-].*)?");
+            track.deaf = name.matches(".*[. _-](sdh|cc|hi)([. _-].*)?");
+            java.util.regex.Matcher in = java.util.regex.Pattern.compile("[. _-](en|eng|english|[a-z]{2})(?:[. _-](?:forced|foreign|sdh|cc|hi))*$").matcher(name);
+            track.language = !in.find() ? "" : in.group(1).startsWith("en") ? "en" : in.group(1);
+            track.name = "";
+            track.kind = "file beside the video";
+            track.lines = track.said.size();
+            return track.said.isEmpty() ? null : track;
+        } catch (IOException e) { return null; }
+    }
+
+    /** Takes in a file that has just been downloaded, and shows it. */
+    void add(File file, String because) {
+        Track track = read(file);
+        if (track == null) return;
+        tracks.add(track);
+        mode = "";
+        why = because;
+        show(tracks.size() - 1);
+    }
+
+    /** As add, but only for the words that were missed. */
+    void addForMissed(File file, long until) {
+        Track track = read(file);
+        if (track == null) return;
+        tracks.add(track);
+        if (player.getCurrentPosition() >= until) return;
+        mode = "short"; before = shown; this.until = until; why = "on for a moment";
+        show(tracks.size() - 1);
+    }
+
+    /** What to draw now from a subtitle file, or null if none is showing. */
+    List<Srt.Line> words() { return shown < 0 || tracks.get(shown).said == null ? null : Srt.at(tracks.get(shown).said, player.getCurrentPosition()); }
+
+    boolean hasFull() { return full() >= 0; }
+    boolean isOff() { return shown < 0; }
+    String speech() { return speech; }
+
+    /** Whether it would help to look for some: nothing is there, and no track could be it without saying so. */
+    boolean wanting() {
+        int plain = 0;
+        for (Track track : tracks) if (track.english() && !track.deaf && track.lines == 0 && !named(track.name, new String[] {"commentary"})) plain++;
+        return foreign ? full() < 0 : forced() < 0 && plain < 2;
+    }
+    boolean foreign() { return foreign; }
+
+    private final List<Track> beside = new ArrayList<>();
+    private String speech = "";
+    private boolean foreign;
+
+    private void begin(List<Mkv.Sub> inFile) { for (Mkv.Sub sub : inFile) if (sub.text) this.inFile.add(sub); show(-1); }
 
     static boolean named(String name, String[] words) {
         for (String word : words) if (name.toLowerCase(Locale.UK).contains(word)) return true;
@@ -68,7 +133,9 @@ final class Subs {
             }
             tracks.add(track);
         }
-        boolean foreign = !speech.isEmpty() && !speech.startsWith("en") && !speech.equals("und");
+        tracks.addAll(beside);
+        this.speech = speech;
+        foreign = !speech.isEmpty() && !speech.startsWith("en") && !speech.equals("und");
         int pick = foreign ? full() : forced();
         why = pick < 0 ? (foreign ? "no English ones for this foreign film" : "off, as there are no forced ones") : foreign ? "on by itself, as the film isn't in English" : "on by itself, for the foreign parts";
         show(pick);
@@ -93,10 +160,12 @@ final class Subs {
     private void show(int n) {
         shown = n;
         androidx.media3.common.TrackSelectionParameters.Builder wanted = player.getTrackSelectionParameters().buildUpon()
-                .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, n < 0);
-        if (n >= 0) wanted.setOverrideForType(new TrackSelectionOverride(tracks.get(n).group.getMediaTrackGroup(), 0));
+                .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, n < 0 || tracks.get(n).group == null);
+        if (n >= 0 && tracks.get(n).group != null) wanted.setOverrideForType(new TrackSelectionOverride(tracks.get(n).group.getMediaTrackGroup(), 0));
         player.setTrackSelectionParameters(wanted.build());
     }
+
+    static final String NONE = "No full English subtitles in this file";
 
     /** The Rewind button. Returns something to say, or an empty string. */
     String missedWords() {
@@ -106,7 +175,7 @@ final class Subs {
         int track = full();
         if (track >= 0 && track != shown) { mode = "short"; before = shown; until = now + AFTER; why = "on for a moment"; show(track); }
         player.seekTo(Math.max(0, now - BACK));
-        return track < 0 ? "No full English subtitles in this file" : "";
+        return track < 0 ? NONE : "";
     }
 
     /** The next subtitles in the file, and off after the last. */

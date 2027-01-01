@@ -59,6 +59,7 @@ final class Look {
         place(heading, 50, 543, 1050, 48);
         details = text(26, GREY, R.font.inter);
         details.setSingleLine();
+        details.setEllipsize(android.text.TextUtils.TruncateAt.END);
         place(details, 50, 592, 1050, 42);
         plot = text(27, WHITE, R.font.inter);
         plot.setMaxLines(5);

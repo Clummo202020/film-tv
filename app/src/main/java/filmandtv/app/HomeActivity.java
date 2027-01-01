@@ -109,7 +109,7 @@ public class HomeActivity extends Activity {
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) { load(); }
     @Override protected void onResume() { super.onResume(); paused = false; load(); Removal.afterWatching(this, this::load); }
 
-    @Override protected void onPause() { super.onPause(); paused = true; look.page.removeCallbacks(look2); }
+    @Override protected void onPause() { super.onPause(); paused = true; Tech.stop(); look.page.removeCallbacks(look2); }
 
     /** Looks for new files: when it opens, every ten minutes while it is showing, and when asked. */
     private void scan(boolean asked) {
@@ -145,6 +145,15 @@ public class HomeActivity extends Activity {
         return result.problem.isEmpty() ? text : text + "\n" + result.problem;
     }
 
+    /** Finds out what the picture and sound of each file are, while nothing is playing. */
+    private void tech() {
+        new Thread(() -> {
+            java.util.Set<String> recorded = new java.util.HashSet<>();
+            List<String> paths = Library.get().paths(recorded);
+            Tech.start(getApplicationContext(), paths, recorded::contains, () -> runOnUiThread(() -> { if (!isDestroyed() && !paused) load(); }));
+        }).start();
+    }
+
     private final Runnable quiet = () -> notice.setVisibility(View.GONE);
 
     private void say(String text) {
@@ -167,7 +176,7 @@ public class HomeActivity extends Activity {
             List<Library.Row> found = new ArrayList<>();
             try {
                 Library library = Library.open(this);
-                if (library != null) { found = library.rows(); Tube.get(this).addTo(found); }
+                if (library != null) { Tech.load(this); found = library.rows(); Tube.get(this).addTo(found); }
                 else problem = "Welcome to Film & TV.\n\nTo bring your library over, open Film & TV in Kodi and choose\nCopy to the new app. Then come back here.";
                 if (library != null && found.isEmpty()) problem = "Your library is empty.";
             } catch (Exception e) {
@@ -176,7 +185,7 @@ public class HomeActivity extends Activity {
             }
             List<Library.Row> ready = found;
             String say = problem;
-            runOnUiThread(() -> { opening = false; if (!isDestroyed()) { use(ready, say); if (!paused && !Scanner.isBusy()) scan(false); if (!paused && Library.get() != null) Tube.get(this).refresh(this, false, this::load); } });
+            runOnUiThread(() -> { opening = false; if (!isDestroyed()) { use(ready, say); if (!paused && !Scanner.isBusy()) scan(false); if (!paused && Library.get() != null) Tube.get(this).refresh(this, false, this::load); if (!paused && Library.get() != null) tech(); } });
         }).start();
     }
 
@@ -305,7 +314,38 @@ public class HomeActivity extends Activity {
         }).show();
     }
 
-    private static final String[][] SETTINGS = {{"hide_watched", "Hide what I've watched"}, {"next_new_shows", "New shows in Next Episodes"}, {"skip_popup", "Offer to skip intros and recaps"}, {"credits_note", "Mention scenes after the credits"}, {"matching", "Match the TV to each film's frame rate"}};
+    private static final String[][] SETTINGS = {{"hide_watched", "Hide what I've watched"}, {"next_new_shows", "New shows in Next Episodes"}, {"skip_popup", "Offer to skip intros and recaps"}, {"credits_note", "Mention scenes after the credits"}, {"os_auto", "Find missing subtitles"}, {"matching", "Match the TV to each film's frame rate"}};
+
+    /** Asks for the user's OpenSubtitles details, and tries them. */
+    private void account() {
+        SharedPreferences held = getSharedPreferences("settings", MODE_PRIVATE);
+        android.widget.LinearLayout all = new android.widget.LinearLayout(this);
+        all.setOrientation(android.widget.LinearLayout.VERTICAL);
+        String[] names = {"os_user", "os_password", "os_key"}, hints = {"Username (not your email)", "Password", "API key"};
+        EditText[] typed = new EditText[3];
+        for (int n = 0; n < 3; n++) {
+            typed[n] = new EditText(this);
+            typed[n].setHint(hints[n]);
+            typed[n].setSingleLine();
+            if (n == 1) { typed[n].setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD); if (!held.getString(names[n], "").isEmpty()) typed[n].setHint("Password (saved)"); }
+            else typed[n].setText(held.getString(names[n], ""));
+            all.addView(Look.field(this, typed[n]));
+        }
+        new AlertDialog.Builder(this).setTitle("OpenSubtitles account").setView(all).setPositiveButton("Save", (d, w) -> {
+            SharedPreferences.Editor edit = held.edit().remove("os_until").remove("os_looked");
+            for (int n = 0; n < 3; n++) { String text = n == 1 ? typed[n].getText().toString() : typed[n].getText().toString().trim(); if (n != 1 || !text.isEmpty()) edit.putString(names[n], text); }
+            edit.apply();
+            OpenSub site = new OpenSub(this);
+            if (!site.ready()) { say("It needs all three."); return; }
+            say("Trying it...");
+            new Thread(() -> {
+                String said = "That works. Missing subtitles will be found as you play something.";
+                try { site.login(); } catch (java.io.IOException e) { said = e.getMessage(); }
+                String tell = said;
+                runOnUiThread(() -> { if (!isDestroyed()) say(tell); });
+            }).start();
+        }).show();
+    }
 
     private void settings() {
         Library library = Library.get();
@@ -326,6 +366,8 @@ public class HomeActivity extends Activity {
             int removed = Tube.get(this).removed();
             if (removed > 0) { names.add("Removed concerts:   " + removed); actions.add(() -> startActivity(new Intent(this, ListActivity.class).putExtra("page", "removed"))); }
         }
+        names.add("OpenSubtitles account:   " + (new OpenSub(this).ready() ? held.getString("os_user", "") : "Not set up"));
+        actions.add(this::account);
         names.add("Scan for changes");
         actions.add(() -> scan(true));
         names.add("Fanart.tv personal key:   " + (held.getString("fanart_key", "").isEmpty() ? "None" : "Set"));

@@ -59,6 +59,8 @@ public class PlayActivity extends Activity implements AnalyticsListener {
     private FrameLayout controls;
     private float scale;
     private volatile List<Mkv.Sub> inFile = new ArrayList<>();
+    private volatile List<File> beside = new ArrayList<>();
+    private androidx.media3.ui.SubtitleView words;  // for subtitle files
     private boolean known, stopped, saved, technical, matching;
     private int clicks, way, dropped, gaps;
     private long savedAt;
@@ -97,6 +99,8 @@ public class PlayActivity extends Activity implements AnalyticsListener {
         PlayerView view = new PlayerView(this);
         view.setUseController(false);
         page.addView(view, new FrameLayout.LayoutParams(-1, -1));
+        words = new androidx.media3.ui.SubtitleView(this);
+        page.addView(words, new FrameLayout.LayoutParams(-1, -1));
         controls(page);
         hint = text(40, true);
         hint.setBackground(round(0xB0101014, 18));
@@ -126,6 +130,7 @@ public class PlayActivity extends Activity implements AnalyticsListener {
         new Thread(() -> {
             float found = FrameRate.inFile(film);
             inFile = Mkv.tracks(film);
+            beside = OpenSub.beside(this, film);
             runOnUiThread(() -> {
                 if (isDestroyed() || isFinishing()) return;
                 rate = found;
@@ -194,7 +199,7 @@ public class PlayActivity extends Activity implements AnalyticsListener {
         List<String> all = new ArrayList<>();
         if (video != null) {
             int transfer = video.colorInfo == null ? 0 : video.colorInfo.colorTransfer;
-            all.addAll(Badges.picture(video.width, video.height, String.valueOf(video.sampleMimeType).contains("dolby-vision"), transfer == C.COLOR_TRANSFER_ST2084 ? "pq" : transfer == C.COLOR_TRANSFER_HLG ? "hlg" : "", seen));
+            all.addAll(Badges.picture(video.width, video.height, String.valueOf(video.sampleMimeType).contains("dolby-vision"), transfer == C.COLOR_TRANSFER_ST2084 ? "pq" : transfer == C.COLOR_TRANSFER_HLG ? "hlg" : "", seen, item.recorded));
         }
         if (audio != null && audio.sampleMimeType != null) {
             String family = audio.sampleMimeType.replaceFirst("(vnd\\.dts).*", "$1");
@@ -241,10 +246,12 @@ public class PlayActivity extends Activity implements AnalyticsListener {
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON).setEnableDecoderFallback(true);
         player = new ExoPlayer.Builder(this, renderers).setMediaSourceFactory(new DefaultMediaSourceFactory(DiskSource::new)).setAudioAttributes(Sound.FILM, true).build();
         player.addAnalyticsListener(this);
-        subs = new Subs(player, inFile);
+        subs = new Subs(player, inFile, beside);
         view.setPlayer(player);
-        view.getSubtitleView().setStyle(new CaptionStyleCompat(0xFFE8E8E8, Color.TRANSPARENT, Color.TRANSPARENT, CaptionStyleCompat.EDGE_TYPE_OUTLINE, Color.BLACK, getResources().getFont(R.font.inter)));
-        view.getSubtitleView().setFractionalTextSize(0.05f);
+        for (androidx.media3.ui.SubtitleView one : new androidx.media3.ui.SubtitleView[] {view.getSubtitleView(), words}) {
+            one.setStyle(new CaptionStyleCompat(0xFFE8E8E8, Color.TRANSPARENT, Color.TRANSPARENT, CaptionStyleCompat.EDGE_TYPE_OUTLINE, Color.BLACK, getResources().getFont(R.font.inter)));
+            one.setFractionalTextSize(0.05f);
+        }
         player.setMediaItem(MediaItem.fromUri(Uri.fromFile(film)), getIntent().getLongExtra("start", 0));
         player.setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF);
         if (rate == 0) player.setVideoFrameMetadataListener((time, release, format, media) -> measure(time));
@@ -252,6 +259,7 @@ public class PlayActivity extends Activity implements AnalyticsListener {
         player.play();
         savedAt = SystemClock.elapsedRealtime();
         later.post(tick);
+        later.post(spell);
         new Thread(() -> seen = Badges.look(film)).start();
     }
 
@@ -286,6 +294,111 @@ public class PlayActivity extends Activity implements AnalyticsListener {
             later.postDelayed(this, 500);
         }
     };
+
+    private List<Srt.Line> spelt = new ArrayList<>();
+
+    /** Draws the lines of a subtitle file as they come. */
+    private final Runnable spell = new Runnable() {
+        @Override public void run() {
+            if (player == null) return;
+            List<Srt.Line> now = subs.words();
+            if (now == null) now = new ArrayList<>();
+            if (!now.equals(spelt)) {
+                spelt = now;
+                List<androidx.media3.common.text.Cue> cues = new ArrayList<>();
+                for (Srt.Line line : now) {
+                    androidx.media3.common.text.Cue.Builder cue = new androidx.media3.common.text.Cue.Builder().setText(android.text.Html.fromHtml(line.text.replace("\n", "<br>"), android.text.Html.FROM_HTML_MODE_LEGACY));
+                    if (line.top) cue.setLine(0.05f, androidx.media3.common.text.Cue.LINE_TYPE_FRACTION).setLineAnchor(androidx.media3.common.text.Cue.ANCHOR_TYPE_START);
+                    cues.add(cue.build());
+                }
+                words.setCues(cues);
+            }
+            later.postDelayed(this, 80);
+        }
+    };
+
+    // ---- subtitles from OpenSubtitles
+
+    private boolean fetching;
+
+    private interface Got { void file(File file); }
+
+    /** Gets the best subtitles on another thread. Careful leaves out those that may not fit. */
+    private void fetch(boolean forced, boolean careful, Got then) {
+        OpenSub site = new OpenSub(this);
+        if (fetching || !site.ready()) return;
+        fetching = true;
+        File film = new File(item.path);
+        new Thread(() -> {
+            File saved = null;
+            String problem = "";
+            try {
+                List<OpenSub.Found> found = site.search(item, forced);
+                if (careful) found.removeIf(one -> !(one.exact || one.cut && (one.group || one.same)));
+                if (found.isEmpty()) problem = "OpenSubtitles has none for this";
+                else {
+                    byte[] data = site.download(found.get(0).file);
+                    if (forced && Srt.read(Srt.text(data)).size() > 300) problem = "OpenSubtitles has none for this";  // full ones with the wrong label
+                    else saved = site.save(film, forced, data);
+                }
+                if (careful || saved == null) site.looking(film);
+            } catch (java.io.IOException e) { problem = e.getMessage(); }
+            File got = saved;
+            String said = problem;
+            Log.i("FilmTV", "subtitles: " + (got == null ? said : "got " + (forced ? "forced" : "full")));
+            later.post(() -> {
+                fetching = false;
+                if (player == null) return;
+                if (got != null) then.file(got); else if (!careful) say(said, 3000);
+            });
+        }).start();
+    }
+
+    /** Soon after the start: full subtitles for a foreign film, and otherwise those for the foreign parts. */
+    private final Runnable look = () -> {
+        if (player == null || !subs.wanting() || !Library.get().setting("os_auto") || new OpenSub(this).looked(new File(item.path))) return;
+        boolean foreign = subs.foreign();
+        fetch(!foreign, true, file -> { if (subs.isOff()) { subs.add(file, "from OpenSubtitles"); say((foreign ? "English" : "Forced") + " subtitles added", 2500); } });
+    };
+
+    /** Lets the user choose from what there is. */
+    private void find(boolean forced) {
+        OpenSub site = new OpenSub(this);
+        if (!site.ready()) { say("Add your OpenSubtitles account in Settings first", 4000); return; }
+        say("Looking on OpenSubtitles...", 8000);
+        new Thread(() -> {
+            List<OpenSub.Found> found = new ArrayList<>();
+            String problem = "OpenSubtitles has none for this";
+            try { found = site.search(item, forced); } catch (java.io.IOException e) { problem = e.getMessage(); }
+            List<OpenSub.Found> all = found.subList(0, Math.min(30, found.size()));
+            String said = problem;
+            later.post(() -> {
+                if (player == null) return;
+                hint.setVisibility(View.GONE);
+                if (all.isEmpty()) { say(said, 3500); return; }
+                CharSequence[] names = new CharSequence[all.size()];
+                for (int n = 0; n < names.length; n++) {
+                    android.text.SpannableString one = new android.text.SpannableString(all.get(n).release + "\n" + all.get(n).about());
+                    one.setSpan(new android.text.style.ForegroundColorSpan(Look.GREY), all.get(n).release.length(), one.length(), 0);
+                    one.setSpan(new android.text.style.RelativeSizeSpan(0.82f), all.get(n).release.length(), one.length(), 0);
+                    names[n] = one;
+                }
+                new AlertDialog.Builder(this).setTitle((forced ? "Forced" : "Full") + " subtitles, best first").setItems(names, (d, n) -> take(site, all.get(n), forced)).show();
+            });
+        }).start();
+    }
+
+    private void take(OpenSub site, OpenSub.Found one, boolean forced) {
+        say("Getting it...", 8000);
+        new Thread(() -> {
+            File saved = null;
+            String problem = "";
+            try { saved = site.save(new File(item.path), forced, site.download(one.file)); } catch (java.io.IOException e) { problem = e.getMessage(); }
+            File got = saved;
+            String said = problem;
+            later.post(() -> { if (player == null) return; if (got == null) { say(said, 4000); return; } subs.add(got, "chosen"); say("Subtitles on", 1500); });
+        }).start();
+    }
 
     private void draw() {
         long at = player.getCurrentPosition(), end = player.getDuration();
@@ -344,7 +457,7 @@ public class PlayActivity extends Activity implements AnalyticsListener {
             case KeyEvent.KEYCODE_DPAD_LEFT: if (press && menu) { buttons.move(-1); glance(); } else if (press) click(-1); return true;
             case KeyEvent.KEYCODE_DPAD_UP: if (press && !menu) { say("+10 minutes", 1200); skip(600); } return true;
             case KeyEvent.KEYCODE_DPAD_DOWN: if (press && !menu) { say("\u221210 minutes", 1200); skip(-600); } return true;
-            case KeyEvent.KEYCODE_MEDIA_REWIND: if (press) { String what = subs.missedWords(); if (!what.isEmpty()) say(what, 2500); } return true;
+            case KeyEvent.KEYCODE_MEDIA_REWIND: if (press) missed(); return true;
             case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD: if (press) { subs.next(); say(subs.now(), 2000); } return true;
             case KeyEvent.KEYCODE_MEDIA_STOP: if (press) finish(); return true;
             default: return super.dispatchKeyEvent(event);
@@ -352,6 +465,15 @@ public class PlayActivity extends Activity implements AnalyticsListener {
     }
 
     private boolean held, closed;
+
+    /** What did they say? Gets full subtitles first if there are none. */
+    private void missed() {
+        long from = player.getCurrentPosition();
+        String what = subs.missedWords();
+        boolean get = what.equals(Subs.NONE) && new OpenSub(this).ready();
+        if (!what.isEmpty()) say(get ? "Getting subtitles..." : what, 2500);
+        if (get) fetch(false, false, file -> subs.addForMissed(file, from + 4000));
+    }
 
     // ---- intros, recaps and credits
 
@@ -432,12 +554,13 @@ public class PlayActivity extends Activity implements AnalyticsListener {
     }
 
     private void options() {
-        String[] names = {"Next sound track", "Next subtitles", technical ? "Hide technical details" : "Technical details"};
+        String[] names = {"Next sound track", "Next subtitles", "Find subtitles...", "Find forced subtitles...", technical ? "Hide technical details" : "Technical details"};
         new AlertDialog.Builder(this).setItems(names, (d, n) -> {
             if (player == null) return;
             if (n == 0) nextSound();
             if (n == 1) { subs.next(); say(subs.now(), 2000); }
-            if (n == 2) { technical = !technical; panel.setVisibility(technical ? View.VISIBLE : View.GONE); if (technical) panel.setText(report()); }
+            if (n == 2 || n == 3) find(n == 3);
+            if (n == 4) { technical = !technical; panel.setVisibility(technical ? View.VISIBLE : View.GONE); if (technical) panel.setText(report()); }
         }).show();
     }
 
@@ -477,6 +600,7 @@ public class PlayActivity extends Activity implements AnalyticsListener {
             String[] voice = Voices.choose(player, player.getCurrentTracks(), inFile);
             voices = voice[1];
             subs.begin(player.getCurrentTracks(), voice[0]);
+            later.postDelayed(look, 4000);
         });
     }
     @Override public void onPlaybackStateChanged(EventTime when, int state) { if (state == Player.STATE_ENDED) later.post(() -> { save(true); finish(); }); }

@@ -191,4 +191,59 @@ public class SameAsKodiTest {
         assertEquals("[2160p, HLG]", Badges.picture(3840, 2160, false, "hlg", null).toString());
         assertEquals("[576p]", Badges.picture(720, 576, false, "", null).toString());
     }
+
+    @Test public void ranksSubtitlesTheSame() throws Exception {
+        JSONArray all = golden.getJSONArray("subs");
+        for (int n = 0; n < all.length(); n++) {
+            JSONObject one = all.getJSONObject(n), rec = one.getJSONObject("rec");
+            List<OpenSub.Found> got = OpenSub.ranked(one.getJSONObject("raw"), one.getString("name"));
+            JSONArray want = one.getJSONArray("want");
+            assertEquals(one.toString(), want.length(), got.size());
+            for (int i = 0; i < got.size(); i++) {
+                OpenSub.Found g = got.get(i);
+                JSONObject w = want.getJSONObject(i);
+                assertEquals(one.toString(), w.getLong("file") + w.getString("release") + w.getBoolean("exact") + w.getBoolean("same") + w.getBoolean("cut") + w.getBoolean("group") + w.getBoolean("size") + w.getBoolean("deaf") + w.getLong("downloads"),
+                        g.file + g.release + g.exact + g.same + g.cut + g.group + g.size + g.deaf + g.downloads);
+            }
+            Item item = new Item();
+            item.id = rec.getString("id");
+            if (rec.getString("kind").equals("tv")) { item.show = item.id; item.season = rec.getInt("season"); item.episodes.add(3L); }
+            TreeMap<String, String> query = OpenSub.query(item, one.getBoolean("forced"), "c0de");
+            StringBuilder made = new StringBuilder(), wanted = new StringBuilder();
+            if (query != null) for (Map.Entry<String, String> e : query.entrySet()) made.append(e).append(' ');
+            if (!one.isNull("query")) for (int i = 0; i < one.getJSONArray("query").length(); i++) wanted.append(one.getJSONArray("query").getJSONArray(i).get(0)).append('=').append(one.getJSONArray("query").getJSONArray(i).get(1)).append(' ');
+            assertEquals(wanted.toString(), made.toString());
+        }
+        assertEquals(golden.getString("code"), OpenSub.code(new java.io.File(getClass().getResource("/hash.bin").toURI())));
+    }
+
+    @Test public void readsSubtitleFiles() {
+        List<Srt.Line> got = Srt.read(Srt.text(("\uFEFF1\r\n00:00:01,500 --> 00:00:03,000\r\n<i>Hello</i> <font color=\"red\">there</font>\r\n\r\n2\r\n00:00:02.5 --> 00:00:04,000 X1:5\r\n{\\an8}Two\r\nlines\r\n\r\n3\r\n01:00:00,000 --> 01:00:01,000\r\n1984\r\n\r\n4\r\n00:09,000 --> 00:08,000\r\nbackwards").getBytes(StandardCharsets.UTF_8)));
+        assertEquals(3, got.size());
+        assertEquals("<i>Hello</i> there", got.get(0).text);
+        assertEquals("Two\nlines", got.get(1).text);
+        assertEquals(true, got.get(1).top);
+        assertEquals("1984", got.get(2).text);
+        assertEquals(3600000, got.get(2).from);
+        assertEquals(2, Srt.at(got, 2700).size());
+        assertEquals(1, Srt.at(got, 3500).size());
+        assertEquals(0, Srt.at(got, 4000).size());
+        assertEquals("caf\u00E9", Srt.text(new byte[] {'c', 'a', 'f', (byte) 0xE9}));
+    }
+
+    @Test public void saysWhatAFileIs() throws Exception {
+        List<Mkv.Sub> tracks = Mkv.all(new java.io.File(getClass().getResource("/film.mkv").toURI()));
+        assertEquals(4, tracks.size());
+        assertEquals("2160p  HDR10  DD+ 5.1", Tech.words(tracks, null, false));  // the better one is French
+        for (Mkv.Sub track : tracks) track.language = "eng";
+        assertEquals("2160p  HDR10  TrueHD 5.1", Tech.words(tracks, new Badges.Seen(), false));
+        Badges.Seen seen = Badges.look(new java.io.File(getClass().getResource("/film.mkv").toURI()));
+        assertEquals("0 0 0", seen.atmos + " " + seen.joint + " " + seen.vision);
+        seen.atmos = 1;
+        seen.vision = 3;
+        assertEquals("2160p  Dolby Vision  Dolby Atmos", Tech.words(tracks, seen, false));
+        tracks.get(0).width = 1920;
+        tracks.get(0).height = 1080;
+        assertEquals("HD  Dolby Atmos", Tech.words(tracks, seen, true));
+    }
 }

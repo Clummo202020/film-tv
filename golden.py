@@ -77,5 +77,18 @@ for _ in range(1500):
     files = list({R(S) + R(["", ".en", ".eng.forced", ".English", ".2", "_de", ".en.sdh", ".nonsense"]) + R([".mkv", ".srt", ".SRT", ".sub", ".idx", ".mp4", ".nfo", ".jpg"]) for _n in range(8)})
     name = R([f for f in files if f.endswith((".mkv", ".mp4"))] or ["Film.mkv"]); beside.append(dict(name=name, files=files, want=storage.subtitles_of(name, files)))
 assert sum(bool(b["want"]) for b in beside) > 100
-json.dump(dict(beside=beside, ends=ends, chapters=chaps, abouts=abouts, comments=comments, picks=picks, details=details, seasons=seasons, places=places), open("app/src/test/resources/golden.json", "w"))
+from resources.lib import opensubtitles as OS
+subs = []
+P = ["Film.2024", "Film 2024", "film"]; Q = ["", ".1080p", ".2160p", ".UHD", " 720p", ".4K"]; S2 = ["", ".BluRay", ".WEB-DL", ".WEBRip", ".HDTV", ".Remux", ".DVDRip", ".AMZN", " NF "]; G = ["", "-GRP", "-other", "-DL", "-Abc[x]", "-123", " - x"]; X = ["", ".EXTENDED", ".Director's.Cut", ".IMAX", ".Theatrical", ".Final Cut", ".Unrated"]
+release = lambda: R(P) + R(X + [""] * 6) + R(Q) + R(S2) + R([".DTS-HD", ".x264", ""]) + R(G)
+for _ in range(1500):
+    name = release() + R([".mkv", ".mp4", ".ts"])
+    raw = {"data": [{"attributes": {"release": R([release(), release(), None, ""]), "moviehash_match": R([True, False, False, None]), "hearing_impaired": R([True, False]), "download_count": R([0, 5, 900, None]), "files": R([[{"file_id": n + 1, "file_name": release()}]] * 6 + [[], [{"file_id": 1}, {"file_id": 2}], [{"file_id": 0}]])}} for n in range(random.randint(0, 9))]}
+    want = OS.ranked(raw, name); kind = R(["movie", "tv"]); rec = {"kind": kind, "id": R(["12", "name:x"]), "season": R([1, 9999]), "episodes": [3]}
+    subs.append(dict(raw=raw, name=name, want=want, rec=rec, forced=R([True, False]))); subs[-1]["query"] = OS.query(rec, subs[-1]["forced"], "c0de")
+code = OS.video_hash(Kodi("app/src/test/resources/chapters.mkv")); import os
+with open("app/src/test/resources/hash.bin", "wb") as f: f.write(bytes(random.Random(4).randrange(256) for _ in range(140001)))
+code = OS.video_hash(Kodi("app/src/test/resources/hash.bin"))
+subprocess.check_call("ffmpeg -v error -y -f lavfi -i testsrc2=s=3840x1600:r=24:d=0.1 -f lavfi -i anoisesrc=d=1:r=48000 -f lavfi -i sine=d=1:r=48000 -map 0 -map 1 -map 2 -map 2 -pix_fmt yuv420p10le -c:v libx265 -x265-params log-level=none:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc -crf 51 -color_trc smpte2084 -color_primaries bt2020 -colorspace bt2020nc -ac 6 -c:a:0 truehd -strict -2 -c:a:1 eac3 -c:a:2 ac3 -metadata:s:a:0 language=fre -metadata:s:a:1 language=eng -metadata:s:a:2 language=eng app/src/test/resources/film.mkv".split())
+json.dump(dict(subs=subs, code=code, beside=beside, ends=ends, chapters=chaps, abouts=abouts, comments=comments, picks=picks, details=details, seasons=seasons, places=places), open("app/src/test/resources/golden.json", "w"))
 print(len(picks), len(details), len(seasons), len(places), "placed", sum(bool(p["want"]) for p in places))

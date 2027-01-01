@@ -28,8 +28,21 @@ def tube(p, q):
     return None
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): open("asked.txt", "a").write(self.path.split("api_key")[0] + "\n")
+    def send(self, code, data):
+        self.send_response(code); self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
+    def do_POST(self):
+        self.log_message(); body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.path == "/api/v1/login": return self.send(200 if body == {"username": "andy", "password": "secret1"} else 401, b'{"token": "tk", "base_url": "api.opensubtitles.com"}')
+        if self.path == "/api/v1/download" and self.headers.get("Authorization") == "Bearer tk": return self.send(200, json.dumps({"link": "http://10.0.2.2:8000/sub/%d.srt" % body["file_id"]}).encode())
+        self.send(401, b"{}")
     def do_GET(self):
         u = urlparse(self.path); q = parse_qs(u.query); p = u.path; self.log_message()
+        if p == "/api/v1/subtitles":
+            only = q["foreign_parts_only"] == ["only"]
+            return self.send(200, json.dumps({"data": [{"attributes": {"release": r, "moviehash_match": e, "download_count": n, "hearing_impaired": d, "files": [{"file_id": 1 if only else 2}]}} for r, e, n, d in (("Marsh.House.10.2023.1080p.WEB-DL-OLD", False, 9100, False), ("Marsh.House.10.2023.2160p.BluRay-GRP", True, 412, False), ("Marsh.House.10.2023.1080p.BluRay-SDH", False, 77, True))][:2 if only else 3]}).encode())
+        if p.startswith("/sub/"):
+            t = lambda s: "%02d:%02d:%02d,000" % (s // 3600, s // 60 % 60, s % 60)
+            return self.send(200, "\r\n".join("%d\r\n%s --> %s\r\n%s\r\n" % (n + 1, t(n * 6), t(n * 6 + 5), ("[in Norwegian] The tide is turning." if "/1." in p else "<i>Nobody</i> comes up here any more.\r\nNot since the line was closed.")) for n in range(250)).encode())
         if p.startswith("/i.ytimg.com/"):
             b = open("films/f%d.jpg" % (4 if "/g1/" in p else 2 if "/g2/" in p else 6), "rb").read(); self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b); return
         if ".com/" in p[:30] and tube(p, q) is not None: r = tube(p, q)
