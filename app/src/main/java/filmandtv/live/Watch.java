@@ -30,7 +30,7 @@ import java.util.Set;
 final class Watch implements Player.Listener {
     interface Told { void trouble(String words); }
 
-    private static final int STALLED = 12000;
+    private static final int STALLED = 8000;
     private final Context context;
     private final PlayerView view;
     private final Told told;
@@ -88,7 +88,7 @@ final class Watch implements Player.Listener {
         @Override public void run() {
             if (player == null) return;
             if (player.getPlaybackState() != Player.STATE_BUFFERING) waiting = SystemClock.elapsedRealtime();
-            else if (SystemClock.elapsedRealtime() - waiting > STALLED) { again("nothing coming"); return; }
+            else if (SystemClock.elapsedRealtime() - waiting > STALLED) { again("nothing coming, at " + player.getCurrentPosition() + " with up to " + player.getBufferedPosition()); return; }
             later.postDelayed(this, 2000);
         }
     };
@@ -96,7 +96,7 @@ final class Watch implements Player.Listener {
     private void again(String why) {
         Log.i("LiveTV", "trying again (" + ++tries + "): " + why);
         later.removeCallbacksAndMessages(null);
-        if (tries >= 3) told.trouble("This channel isn't working right now");
+        if (tries >= 3) told.trouble("This channel isn't working right now.\nTry another one.");
         later.postDelayed(this::begin, tries < 2 ? 300 : tries < 4 ? 2000 : 8000);
     }
 

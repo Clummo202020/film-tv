@@ -8,6 +8,7 @@ ffmpeg -v error -y -f lavfi -i smptehdbars=s=1280x720:r=50 -f lavfi -i sine=300 
 ffmpeg -v error -re -stream_loop -1 -i two.ts -c copy -f hls -hls_time 2 -hls_list_size 5 -hls_flags delete_segments hls/live.m3u8 &
 python3 fake_tv.py > shots/served.txt 2>&1 &
 {
+(timeout 45 ffmpeg -v error -re -stream_loop -1 -i one.ts -c copy -f mpegts - > out.ts; ffmpeg -version | head -1; for w in v a; do ffprobe -v error -select_streams $w -show_entries packet=pts_time -of csv=p=0 out.ts | awk -F, -v w=$w '{d=$1-p; if(NR>1&&(d>0.5||d<-0.5))print w,"jump",NR,p,$1; p=$1} END{print w,NR,p}'; done) &
 sleep 25
 a shell settings put global verifier_verify_adb_installs 0
 a shell settings put system time_12_24 12; a shell setprop persist.sys.timezone Europe/London
@@ -21,6 +22,7 @@ for n in 1 2 3 4; do key DPAD_DOWN 0; done; sleep 1; shot 10; key DPAD_CENTER 5;
 key DPAD_UP 1; shot 13; sleep 3; key DPAD_LEFT 2; shot 14; key DPAD_LEFT 2; shot 15; key DPAD_DOWN 1; key DPAD_CENTER 2; shot 16; key DPAD_DOWN 1; key DPAD_CENTER 14; shot 17; key DPAD_UP 5; shot 18
 key DPAD_CENTER 3; shot 19; hold DPAD_CENTER 2; shot 20; key DPAD_CENTER 2; shot 21; key DPAD_LEFT 2; shot 22; for n in 1 2 3 4 5; do key DPAD_DOWN 0; done; sleep 1; key DPAD_CENTER 3; shot 23
 key DPAD_UP 1; shot 24; key DPAD_RIGHT 2; shot 25; key DPAD_DOWN 1; for n in 1 2 3 4 5 6 7 8; do key CHANNEL_DOWN 0; done; sleep 2; shot 26
+a shell am force-stop filmandtv.live; a shell am start -n filmandtv.live/.MainActivity; sleep 8; key DPAD_UP 0; key DPAD_UP 0; key DPAD_UP 1; key DPAD_LEFT 1; key DPAD_DOWN 1; for n in 1 2; do key DPAD_DOWN 0; done; key DPAD_CENTER 10; shot 31; key DPAD_CENTER 2
 key MENU 2; shot 27; key BACK 1; key HOME 4; a shell am start -n filmandtv.live/.MainActivity; sleep 6; shot 28
 a shell am force-stop filmandtv.live; a shell am start -n filmandtv.live/.MainActivity; sleep 3; shot 29; sleep 12; shot 30
 a shell dumpsys meminfo filmandtv.live | grep -E "TOTAL|Java Heap"

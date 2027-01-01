@@ -72,6 +72,9 @@ final class Guide extends SQLiteOpenHelper {
         return here;
     }
 
+    /** True until the whole guide has come for the first time. */
+    boolean coming() { return settings.getStringSet("ids", null) == null; }
+
     Programme now(String id) {
         List<Programme> all = of(id);
         long now = System.currentTimeMillis();
@@ -120,7 +123,7 @@ final class Guide extends SQLiteOpenHelper {
                 try { if (fetch(n, asking, more)) main.post(this::renewed); }
                 catch (Exception e) { whole = false; Log.w("LiveTV", "guide " + FILES[n] + ": " + e); }
             }
-            if (more && whole) settings.edit().putStringSet("ids", asking).apply();
+            if (more && whole) { settings.edit().putStringSet("ids", asking).apply(); main.post(changed); }
         });
     }
 

@@ -191,7 +191,7 @@ final class GuideView extends View {
         long now = System.currentTimeMillis();
         if (what == null) {
             Look.write(on, guide.of(one.id) == null ? "" : one.name, 72, 126, 1100, title);
-            if (guide.of(one.id) != null) Look.write(on, "No programme information", 72, 183, 1100, details);
+            if (guide.of(one.id) != null) Look.write(on, guide.coming() ? "Getting the TV guide…" : "No programme information", 72, 183, 1100, details);
             shown = null;
             return;
         }
@@ -280,7 +280,7 @@ final class GuideView extends View {
             RectF where = new RectF(any ? Math.max(GRID, x(anchor)) : GRID, y, any ? Math.max(GRID, x(anchor)) + 268 : 1940, y + TALL);
             look.box(on, where, 10, mine ? 0xFF33333C : 0xFF0F0F12);
             if (mine) look.edge(on, where, 10, Look.RED, 4);
-            Look.write(on, any ? "" : "No programme information", GRID + 20, middle, 600, cellOld);
+            Look.write(on, any || guide.coming() ? "" : "No programme information", GRID + 20, middle, 600, cellOld);
         }
         if (now > from) look.box(on, new RectF(x(now), y - 10, x(now) + 3, y + TALL + 10), 0, 0x99F0364E);
         for (Object[] each : write) {
