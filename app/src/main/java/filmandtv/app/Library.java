@@ -102,7 +102,7 @@ final class Library {
         for (int pass = 0; pass < 2; pass++) for (int n = 0; sections != null && n < sections.length(); n++) {
             JSONArray section = sections.optJSONArray(n);
             boolean again = section.optBoolean(2);
-            if (!again && files("movie", section.optString(0)).isEmpty()) continue;
+            if (!again && files("movie", section.optString(0)).size() <= files("tv", section.optString(0)).size()) continue;  // shows are in Next Episodes
             if (again == (pass == 1)) add(rows, section.optString(1), section(section.optString(0), again, seen));
         }
         return rows;

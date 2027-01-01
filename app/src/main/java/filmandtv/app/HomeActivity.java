@@ -33,7 +33,7 @@ public class HomeActivity extends Activity {
     private List<Library.Row> rows = new ArrayList<>();
     private final Map<String, Integer> places = new HashMap<>();
     private int row;
-    private TextView name, place, below, message, notice;
+    private TextView name, below, message, notice;
     private boolean paused;
     private final ImageView[] posters = new ImageView[PEEK];
     private boolean opening;
@@ -45,8 +45,6 @@ public class HomeActivity extends Activity {
         look = new Look(this);
         name = look.text(24, Look.WHITE, R.font.inter_bold);
         look.place(name, 50, 868, 700, 40);
-        place = look.text(22, Look.GREY, R.font.inter);
-        look.place(place, 50, 904, 700, 36);
         below = look.text(24, Look.GREY, R.font.inter);
         look.place(below, 50, 982, 900, 36);
         for (int n = 0; n < PEEK; n++) {
@@ -179,7 +177,6 @@ public class HomeActivity extends Activity {
         Library.Row now = rows.get(row), next = rows.get((row + 1) % rows.size());
         look.show(item());
         name.setText(now.name);
-        place.setText((at() + 1) + " of " + now.items.size());
         boolean more = rows.size() > 1;
         below.setText(more ? next.name : "");
         for (int n = 0; n < PEEK; n++) {

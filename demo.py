@@ -30,6 +30,7 @@ for n, (i, t, y, a, b) in enumerate(films):
     details["movie:" + i] = dict(kind="movie", id=int(i), title=t, year=y, genres=["Thriller", "Drama"], rating=7.2, minutes=118, certificate="15", plot=SEA, **art(n + 3, t, a, b, n != 1))
     entry("movie", "x", "/again/films/" if n > 2 else LIB + "New Movies/", t, i, year=y)
     if n <= 2: files[-1].update(path=LIB + "New Movies/%s.%d.mkv" % (t.replace(" ", "."), y), name="x")
+entry("movie", "x", "/old/tv/", "Stray Film", "name:strayfilm:0", year=0)
 row = lambda key, show, s, e, w, p, u: dict(key=key, show=show, season=s, episode=e, watched=w, position=p, total=1500 if p else 0, updated=u)
 json.dump(dict(made=1, tmdb_key="k", tmdb_base="http://10.0.2.2:8000", files=files, details=details, seasons=seasons, hide_watched=True, next_new_shows=True, next_hidden={},
     sections=[["/old/tv/", "TV Shows", False], [LIB + "New TV/", "TV Shows", False], [LIB + "New Movies/", "Movies", False], ["/again/tv/", "Watch Again - TV", True], ["/again/films/", "Watch Again - Movies", True]],
