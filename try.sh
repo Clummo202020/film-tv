@@ -26,7 +26,7 @@ key DPAD_DOWN 1; key DPAD_CENTER 4; shot 09
 key DPAD_DOWN 1; key DPAD_CENTER 4; shot 19
 again() { a shell am force-stop filmandtv.app; a shell am start -n filmandtv.app/.HomeActivity; sleep 7; }
 again; key DPAD_DOWN 2; key DPAD_DOWN 3; shot 18; key DPAD_CENTER 3; shot 17; key DPAD_RIGHT 3; shot 16
-key DPAD_LEFT 2; hold DPAD_CENTER 2; for n in 1 2 3; do key DPAD_DOWN 1; done; shot 30; key DPAD_CENTER 5; shot 31
+key DPAD_LEFT 2; hold DPAD_CENTER 2; key DPAD_DOWN 1; shot 30; key DPAD_CENTER 5; shot 31
 key DPAD_RIGHT 3; shot 32; key DPAD_CENTER 2; shot 33; key DPAD_CENTER 1; key DPAD_DOWN 1; key DPAD_CENTER 2; shot 34; key BACK 1
 key DPAD_RIGHT 2; key DPAD_RIGHT 3; shot 35; key DPAD_RIGHT 2; shot 36; key DPAD_RIGHT 3; key DPAD_CENTER 4; shot 37
 again; key DPAD_DOWN 3; shot 50; key DPAD_RIGHT 2; shot 51; a shell input keyevent DPAD_DOWN; shot 52; sleep 2; shot 53; key DPAD_DOWN 3; shot 54; for n in 1 2 3 4 5; do key DPAD_RIGHT 1; done; sleep 1; shot 60; for n in 1 2 3; do key DPAD_LEFT 1; done; shot 61; for n in 1 2 3; do key DPAD_LEFT 1; done; sleep 1; shot 62; a shell input keyevent DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_LEFT; sleep 2; shot 63; hold DPAD_CENTER 2; shot 64; key BACK 1; key DPAD_UP 3; shot 55; key DPAD_UP 2; key DPAD_UP 3; shot 56; key DPAD_UP 2; shot 57; key DPAD_RIGHT 1; key DPAD_RIGHT 1; shot 58; key DPAD_UP 2; shot 59; key DPAD_UP 2; shot 65; key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_LEFT 1; key DPAD_LEFT 1; key DPAD_CENTER 3; shot 66; key BACK 2; shot 67
