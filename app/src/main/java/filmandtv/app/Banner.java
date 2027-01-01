@@ -47,6 +47,7 @@ final class Banner extends FrameLayout {
     private final Runnable load = this::picture;
     private Library.Row row;
     private Item shown;
+    private String asked = "";  // the address of the picture behind it, or of the one on its way
     private int first;
     private boolean asleep;
 
@@ -126,7 +127,6 @@ final class Banner extends FrameLayout {
     /** Shows a row, at one of its titles. */
     void show(Library.Row row, int at, boolean live, boolean moving) {
         boolean fresh = this.row != row, other = this.row == null || !this.row.name.equals(row.name);  // the same row is read again after a scan
-        String had = shown == null ? "" : shown.fanart;
         this.row = row;
         name.setText(row.name);
         live(live, moving && !other);
@@ -144,7 +144,7 @@ final class Banner extends FrameLayout {
         stars.set(item.rating);
         logo(item);
         removeCallbacks(load);
-        if (other) { art.empty(); picture(); } else if (!item.fanart.equals(had) || !art.ready()) postDelayed(load, 150);  // not for each one passed on the way
+        if (other) { art.empty(); picture(); } else if (!item.fanart.equals(asked) || !art.ready()) postDelayed(load, 150);  // not for each one passed on the way
     }
 
     private void live(boolean now, boolean moving) {
@@ -283,6 +283,7 @@ final class Banner extends FrameLayout {
     private void picture() {
         Item item = shown;
         if (activity.isDestroyed() || item == null) return;
+        asked = item.fanart;
         if (item.fanart.isEmpty()) { art.set(null); return; }
         Look.ask(activity, item.fanart).into(new CustomTarget<Bitmap>(px(WIDE), px(TALL)) {  // never cleared, as it may still be fading away
             @Override public void onResourceReady(Bitmap picture, Transition<? super Bitmap> how) { if (shown == item) art.set(picture); }

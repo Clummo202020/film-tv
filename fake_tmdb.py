@@ -46,7 +46,7 @@ class H(BaseHTTPRequestHandler):
         elif p.endswith("/comments/likes"): r = [{"comment": "**Lovely** to look at. The last ten minutes had me holding my breath.", "user": {"name": "Pat"}, "likes": 12, "user_rating": 9, "created_at": "2024-06-01T10:00:00Z"}, {"comment": "He did it.", "spoiler": True, "user": {"username": "sam"}, "likes": 3, "created_at": "2024-06-02T10:00:00Z"}]
         elif p == "/v3.2/tv/77": r = {"showbackground": [{"url": "http://10.0.2.2:8000/pic/f6.jpg", "season": "2", "likes": "4"}]} if self.headers.get("client-key") == "fk" else {}
         elif p.startswith("/pic/"):
-            b = open("films/" + p[5:], "rb").read(); self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b); return
+            b = open("films/" + p[5:].split("=")[0], "rb").read(); self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b); return
         elif p == "/tv/11": r = {"id": 11, "name": "The Harbour Line", "first_air_date": "2020-01-01", "overview": "More.", "genres": [{"name": "Drama"}], "status": "Returning Series", "backdrop_path": D + "f0.jpg", "poster_path": D + "p0.jpg", "images": {"logos": [{"file_path": D + "l0.png", "iso_639_1": "en"}]}, "seasons": [{"season_number": 3, "name": "Season 3", "air_date": "2026-12-01", "episode_count": 1}]}
         elif p == "/tv/11/season/3": r = {"episodes": [{"episode_number": 1, "name": "Brand new", "overview": "The boat comes back.", "air_date": "2026-12-30", "runtime": 50, "vote_average": 8.8}]}
         else: self.send_response(404); self.end_headers(); return
