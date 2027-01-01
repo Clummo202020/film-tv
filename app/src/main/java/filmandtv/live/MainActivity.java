@@ -137,7 +137,7 @@ public class MainActivity extends Activity {
         Channel one = grid.channel();
         if (one == null || grid.onTabs() || playing != null && one.key.equals(playing.key)) return;
         group = grid.group();
-        play(one, 500);
+        play(one, 700);
     }
 
     private void trouble(String words) { message.setText(words); }

@@ -239,16 +239,15 @@ final class Watch implements AnalyticsListener {
     // ---- the picture's rate, from the times of 100 frames in a row. Called on the player's own thread.
 
     private volatile int frames, measured;
-    private long firstFrame, lastFrame;
+    private final long[] times = new long[100];
 
     private void measure(long time) {
         if (measured != 0) return;
-        if (frames > 1 && Math.abs(time - lastFrame) > 3 * (lastFrame - firstFrame) / (frames - 1) / 2 || frames > 0 && time <= lastFrame) frames = 0;
-        if (frames == 0) firstFrame = time;
-        lastFrame = time;
-        if (++frames < 100) return;
+        if (frames > 0 && (time <= times[frames - 1] || time > times[frames - 1] + 400000)) frames = 0;
+        times[frames++] = time;
+        if (frames < times.length) return;
         measured = 1;
-        float found = FrameRate.usual(1e6 * (frames - 1) / (lastFrame - firstFrame));
+        float found = FrameRate.of(times);
         later.post(() -> { if (player != null) { exact = found; told.rate(found); } });
     }
 

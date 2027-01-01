@@ -16,6 +16,18 @@ final class FrameRate {
         return Math.abs(best - rate) / best < 0.004 ? best : 0;
     }
 
+    /** From when each of a run of frames is shown, in microseconds. Some may have been left out. */
+    static float of(long[] times) {
+        long[] gaps = new long[times.length - 1];
+        for (int n = 0; n < gaps.length; n++) gaps[n] = times[n + 1] - times[n];
+        long[] sorted = gaps.clone();
+        java.util.Arrays.sort(sorted);
+        double usual = sorted[sorted.length / 2];
+        long all = 0;
+        for (long gap : gaps) all += Math.max(1, Math.round(gap / usual));
+        return usual(1e6 * all / (times[times.length - 1] - times[0]));
+    }
+
     /** Which of these rates shows every frame for the same time, or -1. The closest first; 25 and 30 are shown twice. */
     static int suited(float[] rates, float rate) {
         int best = -1;

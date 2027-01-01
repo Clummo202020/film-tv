@@ -95,6 +95,9 @@ public class WordsTest {
         assertEquals(1, FrameRate.suited(tv, 60000 / 1001f));
         assertEquals(-1, FrameRate.suited(new float[] {60}, 50));
         assertEquals(50, FrameRate.usual(50.01), 0);
+        long[] shown = new long[100];
+        for (int n = 1; n < 100; n++) shown[n] = shown[n - 1] + (n % 7 == 0 ? 40011 : 20000) - n % 2;
+        assertEquals(50, FrameRate.of(shown), 0);
         assertEquals(0, FrameRate.usual(41), 0);
         assertEquals("Spanish", Labels.language("es", false));
         assertEquals("", Labels.language("und", false));
