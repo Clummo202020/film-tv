@@ -66,6 +66,7 @@ public class MainActivity extends Activity {
         picture.addView(player, new FrameLayout.LayoutParams(-1, -1));
         message = words(26, 0);
         message.setGravity(Gravity.CENTER);
+        message.setShadowLayer(px(8), 0, px(2), 0xFF000000);
         picture.addView(message, new FrameLayout.LayoutParams(-1, -1));
         corners = new Corners(this);
         picture.addView(corners, new FrameLayout.LayoutParams(-1, -1));

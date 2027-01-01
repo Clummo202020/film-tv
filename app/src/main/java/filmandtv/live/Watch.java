@@ -112,6 +112,12 @@ final class Watch implements AnalyticsListener {
     }
 
     private String reason = "", last = "none";
+    private long notice;  // when it was last said that another is being tried
+
+    private static String plain(String why) {
+        return (why.equals("asked for") ? "" : why.startsWith("waiting") ? "This stream keeps buffering.\n" : why.startsWith("nothing") || why.startsWith("stuck") || why.contains("ended") ? "This stream has stopped.\n"
+                : why.startsWith("only") ? "The picture quality was too low.\n" : why.startsWith("didn't") ? "This stream didn't start.\n" : "This stream isn't available.\n") + (why.equals("asked for") ? "Trying another stream…" : "Trying another one…");
+    }
 
     /** Lets go of what is playing at once: a provider may allow only one at a time, and takes a moment to notice. */
     void drop() {
@@ -133,7 +139,8 @@ final class Watch implements AnalyticsListener {
         later.removeCallbacksAndMessages(null);
         boolean all = moved >= copies.size();  // none of them will do: wait, and go round again
         last = why;
-        told.trouble(all ? BROKEN : "Trying another stream…\n(" + why + ")");
+        notice = SystemClock.elapsedRealtime();
+        told.trouble(all ? BROKEN : plain(why));
         view.setKeepContentOnPlayerReset(false);
         later.postDelayed(this::begin, all ? 6000 : 100);
     }
@@ -252,7 +259,7 @@ final class Watch implements AnalyticsListener {
             if (all > 20000 && others()) { next("waiting for a third of the last minute"); return; }
         }
         if (state == Player.STATE_ENDED && player.getMediaItemCount() > 0) again("the stream ended");
-        if (state == Player.STATE_READY) told.trouble("");
+        if (state == Player.STATE_READY) later.postDelayed(() -> told.trouble(""), Math.max(0, notice + 3500 - SystemClock.elapsedRealtime()));  // long enough to read
     }
 
     @Override public void onRenderedFirstFrame(EventTime when, Object output, long time) {
