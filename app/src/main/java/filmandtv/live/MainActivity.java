@@ -270,9 +270,22 @@ public class MainActivity extends Activity {
         return super.dispatchKeyEvent(event);
     }
 
+    /** The guide shows the group that has been moved to in the list, and its first channel starts. */
+    private final Runnable looked = new Runnable() {
+        @Override public void run() {
+            if (full || !panel.open() || !panel.ofGroups() || panel.group().equals(grid.group())) return;
+            grid.group(panel.group());
+            follow();
+        }
+    };
+
     private boolean move(int code) {
         if (panel.open()) {
-            if (panel.key(code)) return true;
+            if (panel.key(code)) {
+                later.removeCallbacks(looked);
+                if (!full && panel.ofGroups()) later.postDelayed(looked, 250);
+                return true;
+            }
             if (code == KeyEvent.KEYCODE_DPAD_RIGHT) { panel.close(); return true; }
             if (code == KeyEvent.KEYCODE_DPAD_LEFT) { if (!panel.ofGroups()) panel.groups(new ArrayList<>(lists.groups.keySet()), group); return true; }
             return false;
@@ -301,7 +314,12 @@ public class MainActivity extends Activity {
         if (panel.open()) {
             if (panel.ofGroups()) {
                 String wanted = panel.group();
-                if (!full) { panel.close(); grid.group(wanted); follow(); return; }
+                if (!full) {
+                    later.removeCallbacks(looked);
+                    panel.close();
+                    if (!wanted.equals(grid.group())) { grid.group(wanted); follow(); }
+                    return;
+                }
                 group = wanted;
                 panel.channels(group, lists.groups.get(group), playing);
                 return;
