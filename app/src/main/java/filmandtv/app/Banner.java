@@ -36,7 +36,7 @@ import java.util.Map;
 final class Banner extends FrameLayout {
     static final int HIGH = 1080, SHORT = 870;
     private static final int LEFT = 50;
-    private int tall = 1080, wide = 1920, tile = 440, low = 248, step = 470;  // the picture, the small pictures, and from one to the next
+    private int tall = 1080, wide = 1920, across = 440, low = 248, step = 470;  // the picture, the small pictures, and from one to the next
     private boolean small;
     private final Activity activity;
     private final float scale;
@@ -87,7 +87,7 @@ final class Banner extends FrameLayout {
         this.small = small;
         tall = small ? 840 : 1080;
         wide = small ? 1494 : 1920;
-        tile = small ? 384 : 440;
+        across = small ? 384 : 440;
         low = small ? 216 : 248;
         step = small ? 412 : 470;
         int top = small ? 46 : 196;
@@ -173,7 +173,7 @@ final class Banner extends FrameLayout {
             Tile tile = tiles.get(n);
             if (tile == null) {
                 tile = new Tile(row.items.get(n));
-                LayoutParams spot = new LayoutParams(px(tile), px(low));
+                LayoutParams spot = new LayoutParams(px(across), px(low));
                 spot.leftMargin = px(n * step);
                 strip.addView(tile, spot);
                 tiles.put(n, tile);
@@ -210,16 +210,16 @@ final class Banner extends FrameLayout {
             words.setGravity(Gravity.BOTTOM);
             words.setMaxLines(2);
             words.setEllipsize(TextUtils.TruncateAt.END);
-            place(this, words, 18, low - 102, tile - 36, 86);
+            place(this, words, 18, low - 102, across - 36, 86);
             place(this, mark, 18, low - 96, 224, 80);
             if (item.percent > 0) {
                 View all = new View(activity), done = new View(activity);
                 all.setBackgroundColor(0x60FFFFFF);
                 done.setBackgroundColor(Look.RED);
-                place(this, all, 0, low - 6, tile, 6);
-                place(this, done, 0, low - 6, Math.max(4, tile * item.percent / 100), 6);
+                place(this, all, 0, low - 6, across, 6);
+                place(this, done, 0, low - 6, Math.max(4, across * item.percent / 100), 6);
             }
-            Look.ask(activity, item.tile.isEmpty() ? item.fanart.replace("/w1280/", "/w780/") : item.tile).override(px(tile), px(low)).into(picture);
+            Look.ask(activity, item.tile.isEmpty() ? item.fanart.replace("/w1280/", "/w780/") : item.tile).override(px(across), px(low)).into(picture);
             if (!item.logo.isEmpty() && item.tile.isEmpty()) {
                 words.setVisibility(INVISIBLE);
                 Glide.with(activity).load(item.logo).into(new com.bumptech.glide.request.target.DrawableImageViewTarget(mark) {
