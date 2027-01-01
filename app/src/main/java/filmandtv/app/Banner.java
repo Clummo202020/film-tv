@@ -215,7 +215,7 @@ final class Banner extends FrameLayout {
             addView(shade, new LayoutParams(-1, -1));
             mark.setScaleType(ImageView.ScaleType.FIT_START);
             words = text(23, Look.WHITE, R.font.inter_semibold);
-            words.setText(item.title);
+            words.setText(item.caption.isEmpty() ? item.title : item.caption);
             words.setGravity(Gravity.BOTTOM);
             words.setMaxLines(2);
             words.setEllipsize(TextUtils.TruncateAt.END);
@@ -228,8 +228,8 @@ final class Banner extends FrameLayout {
                 place(this, all, 0, 178, 324, 6);
                 place(this, done, 0, 178, Math.max(4, 324 * item.percent / 100), 6);
             }
-            Look.ask(activity, item.fanart.replace("/w1280/", "/w780/")).override(px(324), px(184)).into(picture);
-            if (!item.logo.isEmpty()) {
+            Look.ask(activity, item.tile.isEmpty() ? item.fanart.replace("/w1280/", "/w780/") : item.tile).override(px(324), px(184)).into(picture);
+            if (!item.logo.isEmpty() && item.tile.isEmpty()) {
                 words.setVisibility(INVISIBLE);
                 Glide.with(activity).load(item.logo).into(new com.bumptech.glide.request.target.DrawableImageViewTarget(mark) {
                     @Override public void onResourceReady(Drawable logo, Transition<? super Drawable> how) {
@@ -286,7 +286,12 @@ final class Banner extends FrameLayout {
         if (item.fanart.isEmpty()) { art.set(null); return; }
         Look.ask(activity, item.fanart).into(new CustomTarget<Bitmap>(px(WIDE), px(TALL)) {  // never cleared, as it may still be fading away
             @Override public void onResourceReady(Bitmap picture, Transition<? super Bitmap> how) { if (shown == item) art.set(picture); }
-            @Override public void onLoadFailed(Drawable none) { if (shown == item) art.set(null); }
+            @Override public void onLoadFailed(Drawable none) {
+                if (shown != item) return;
+                if (item.spare.isEmpty() || item.spare.equals(item.fanart)) { art.set(null); return; }
+                item.fanart = item.spare;
+                post(load);
+            }
             @Override public void onLoadCleared(Drawable none) { art.empty(); }
         });
     }

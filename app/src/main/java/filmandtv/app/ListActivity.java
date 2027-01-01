@@ -21,11 +21,13 @@ public class ListActivity extends Activity {
     private ListView list;
     private TextView heading, letter;
     private ArrayAdapter<Item> adapter;
+    private String page;  // one of Tube's, or null
     private org.json.JSONObject theirs;  // what an actor has been in
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (Library.get() == null) { finish(); return; }
+        page = getIntent().getStringExtra("page");
         look = new Look(this);
         View dark = new View(this);
         dark.setBackground(new GradientDrawable(GradientDrawable.Orientation.RIGHT_LEFT, new int[] {0xE6000000, 0xD0000000, 0x00000000}));
@@ -39,7 +41,7 @@ public class ListActivity extends Activity {
             @Override public View getView(int n, View old, ViewGroup parent) {
                 TextView view = old != null ? (TextView) old : look.text(26, Look.WHITE, R.font.inter);
                 Item item = getItem(n);
-                view.setText(item.title + (item.watched ? "   \u2713" : item.percent > 0 ? "   " + item.percent + "%" : ""));
+                view.setText((item.caption.isEmpty() ? item.title : item.caption.replace("\n", ",  ")) + (item.watched && !item.action.startsWith(Tube.PAGE) ? "   \u2713" : item.percent > 0 ? "   " + item.percent + "%" : ""));
                 view.setTextColor(item.watched ? 0xFF85858F : Look.WHITE);
                 view.setSingleLine();
                 view.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -56,11 +58,12 @@ public class ListActivity extends Activity {
         focus.setCornerRadius(look.px(12));
         list.setSelector(focus);
         list.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(AdapterView<?> a, View view, int n, long id) { look.show(adapter.getItem(n)); letter.setText(initial(adapter.getItem(n))); }
+            @Override public void onItemSelected(AdapterView<?> a, View view, int n, long id) { look.show(adapter.getItem(n)); if (page == null) letter.setText(initial(adapter.getItem(n))); }
             @Override public void onNothingSelected(AdapterView<?> a) { }
         });
         list.setOnItemClickListener((a, view, n, id) -> {
             Item item = adapter.getItem(n);
+            if (Tube.owns(item)) { Tube.get(this).open(this, item, this::load); return; }
             if (item.isShow()) startActivity(new Intent(this, ShowActivity.class).putExtra("id", item.id));
             else PlayActivity.open(this, item);
         });
@@ -72,7 +75,32 @@ public class ListActivity extends Activity {
 
     @Override protected void onResume() { super.onResume(); if (Library.get() != null) { load(); Removal.afterWatching(this, this::load); } }
 
+    /** One of the pages of channels, videos or concerts. */
+    private void page(String page) {
+        if (adapter.isEmpty()) heading.setText(Tube.heading(this, page) + "...");
+        new Thread(() -> {
+            List<Item> found = new ArrayList<>();
+            String problem = "Nothing here";
+            try { found = Tube.get(this).page(page); }
+            catch (YouTube.Problem e) { problem = e.getMessage(); }
+            catch (Exception e) { android.util.Log.i("FilmTV", "page: " + e); problem = "YouTube could not be reached"; }
+            List<Item> ready = found;
+            String say = problem;
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                int at = Math.min(Math.max(0, list.getSelectedItemPosition()), ready.size() - 1);
+                adapter.clear();
+                adapter.addAll(ready);
+                heading.setText(ready.isEmpty() ? say : Tube.heading(this, page));
+                if (ready.isEmpty()) return;
+                list.setSelection(at);
+                look.show(ready.get(at));
+            });
+        }).start();
+    }
+
     private void load() {
+        if (page != null) { page(page); return; }
         String kind = getIntent().getStringExtra("kind"), query = getIntent().getStringExtra("query");
         String person = getIntent().getStringExtra("person");
         if (person != null && theirs == null) {
@@ -103,7 +131,7 @@ public class ListActivity extends Activity {
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         int by = event.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : event.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0;
-        if (by == 0 || adapter == null || adapter.isEmpty()) return super.dispatchKeyEvent(event);
+        if (by == 0 || page != null || adapter == null || adapter.isEmpty()) return super.dispatchKeyEvent(event);
         if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
         int at = Math.max(0, list.getSelectedItemPosition()), size = adapter.getCount();
         String now = initial(adapter.getItem(at));
@@ -118,6 +146,7 @@ public class ListActivity extends Activity {
     }
 
     private void menu(Item item) {
+        if (Tube.owns(item)) { Tube.get(this).menu(this, item, page == null ? "" : page, this::load); return; }
         List<String> names = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
         History history = Library.get().history;

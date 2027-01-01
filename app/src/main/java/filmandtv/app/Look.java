@@ -113,6 +113,15 @@ final class Look {
 
     void lines(int most) { plot.setMaxLines(most); plot.getLayoutParams().height = px(most * 38); }
 
+    /** A box to type in, with some room around it, for a question. */
+    static View field(Activity activity, android.widget.EditText typed) {
+        FrameLayout box = new FrameLayout(activity);
+        int side = Math.round(44 * activity.getResources().getDisplayMetrics().widthPixels / 1920f);
+        box.setPadding(side, side / 3, side, 0);
+        box.addView(typed);
+        return box;
+    }
+
     /** Puts the words above whatever has been added since. */
     void front() { for (View view : new View[] {logo, title, heading, details, plot}) view.bringToFront(); }
 

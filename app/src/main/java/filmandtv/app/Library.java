@@ -38,7 +38,7 @@ final class Library {
     private static final class File1 { JSONObject entry; String id; int season; List<Long> episodes = new ArrayList<>(); }
 
     /** What a copy has for the settings and not for the library. */
-    private static final String[] KEYS = {"tmdb_key", "trakt_key", "youtube_key", "os_key", "os_user", "region", "concerts_list", "concerts_order", "channels_owner", "tmdb_base", "trakt_base", "fanart_base", "skip_base", "fanart_key"};
+    private static final String[] KEYS = {"tmdb_key", "trakt_key", "youtube_key", "os_key", "os_user", "region", "concerts_list", "concerts_order", "channels_owner", "tmdb_base", "trakt_base", "fanart_base", "skip_base", "tube_base", "fanart_key"};
     static final String MORE = "More";  // always the last row
     private static Library now;
     static Item playing;  // handed to the player
@@ -74,6 +74,9 @@ final class Library {
 
     static synchronized Library get() { return now; }
 
+    /** Something that came with the copy from Kodi, or null. */
+    Object held(String name) { return data.opt(name); }
+
     /** A copy to work on. */
     JSONObject copy() throws JSONException { return new JSONObject(data.toString()); }
 
@@ -84,13 +87,13 @@ final class Library {
         data = made;
     }
 
-    private static void write(File file, JSONObject data) throws IOException {
+    static void write(File file, JSONObject data) throws IOException {
         File part = new File(file.getPath() + ".part");
         try (FileOutputStream out = new FileOutputStream(part)) { out.write(data.toString().getBytes(StandardCharsets.UTF_8)); out.getFD().sync(); }
         if (!part.renameTo(file)) throw new IOException("could not replace " + file);
     }
 
-    private static byte[] read(File file) throws IOException {
+    static byte[] read(File file) throws IOException {
         byte[] all = new byte[(int) file.length()];
         try (InputStream in = new FileInputStream(file)) { int at = 0, n; while (at < all.length && (n = in.read(all, at, all.length - at)) > 0) at += n; }
         return all;

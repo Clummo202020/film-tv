@@ -115,7 +115,7 @@ final class Web {
         JSONObject own = film ? new JSONObject() : Skips.fromChapters(marks, total);
         if (own.length() == Skips.KINDS.length || !item.id.matches("\\d+") || !film && (item.season < 1 || item.season >= 9999)) return own;
         String other = settings.getString("skip_base", ""), first = other.isEmpty() ? "https://api.theintrodb.org/v4" : other, second = other.isEmpty() ? "https://api.introdb.app" : other;
-        String which = film ? "" : "&season=" + item.season + "&episode=" + item.episodes.get(0), agent = "FilmAndTV/0.8";
+        String which = film ? "" : "&season=" + item.season + "&episode=" + item.episodes.get(0), agent = "FilmAndTV/0.11";
         Ask ask = () -> {
             List<JSONObject> replies = new ArrayList<>();
             JSONObject found = new JSONObject();

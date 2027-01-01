@@ -11,6 +11,8 @@ final class Item {
     String imdb = "";
     String id = "", root;  // the show, or the film
     String action = "";  // for the last row: what it opens
+    String tile = "", caption = "";  // its small picture and the words on that, if they are not the background and the title
+    org.json.JSONObject video;  // on YouTube
     String show = "";  // empty for a film
     int season;
     final List<Long> episodes = new ArrayList<>();

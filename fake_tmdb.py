@@ -4,11 +4,36 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlparse
 D = "/sdcard/Movies/"
 FILMS = {501: ("Silver Lake", "2022-03-04", 0), 502: ("Silver Lake", "1985-01-01", 4)}
+P = "http://10.0.2.2:8000/pic/"
+GIGS = [("g1", "The Lanterns - Live at Harbour Hall 12/08/2019", "A homecoming show.\n0:00 Intro\n1:10 Salt Road\n6:30 Low Water\n1:20:00 The End"), ("g2", "Mara Quill: Full Concert (2021)", "Filmed by the crowd."), ("g3", "The Lanterns live in Leeds 2023", ""), ("g4", "Private video", "")]
+SUBS = [("UC" + c * 22, n, k) for c, n, k in (("a", "Workshop Diaries", 1), ("b", "Night Trains", 2), ("c", "Quiet Kitchen", 6))]
+def tube(p, q):
+    """A reply, or a number for an error."""
+    import time
+    ago = lambda days: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - days * 86400 - 60))
+    what = p.rsplit("/", 1)[-1]
+    if "theaudiodb" in p: return {"artists": [{"strArtist": "The Lanterns", "strArtistLogo": P + "l3.png", "strGenre": "Folk Rock", "strArtistFanart": P + "f4.jpg", "strArtistFanart2": P + "f5.jpg"}]} if "antern" in q["s"][0] else {"artists": None}
+    if "deezer" in p: return {"data": []}
+    if what == "playlists": return {"items": [{"snippet": {"channelId": "UC" + "z" * 22}}]}
+    if what == "subscriptions": return {"items": [{"snippet": {"title": n, "resourceId": {"channelId": i}, "thumbnails": {"high": {"url": P + "p%d.jpg" % k}}}} for i, n, k in SUBS]}
+    if what == "channels": return {"items": [{"id": i, "brandingSettings": {"image": {"bannerExternalUrl": P + "f%d.jpg" % k}}} for i, n, k in SUBS[:2]]}
+    if what == "playlistItems":
+        l = q["playlistId"][0]
+        if l.startswith("PL"): return {"items": [{"snippet": {"title": t, "description": d, "resourceId": {"videoId": i}}} for i, t, d in GIGS]}
+        if l.startswith("UULF"): return {"items": [{"contentDetails": {"videoId": "%s%d" % (l[4], n), "videoPublishedAt": ago(n + ord(l[4]) - 97)}} for n in range(3)]}
+    if what == "videos":
+        ids = q["id"][0].split(",")
+        if ids[0].startswith("g"): return {"items": [{"id": i, "contentDetails": {"duration": "PT1H22M"}} for i in ids]}
+        return {"items": [{"id": i, "contentDetails": {"duration": "PT18M30S"}, "snippet": {"title": ["Restoring a harbour crane", "Why the line was closed", "One pan, forty minutes"][ord(i[0]) - 97] + ", part %d" % (3 - int(i[1])), "description": "This week: a look at how it was done.\nhttps://example.com", "channelId": "UC" + i[0] * 22, "channelTitle": SUBS[ord(i[0]) - 97][1], "publishedAt": ago(int(i[1]) + ord(i[0]) - 97), "liveBroadcastContent": "none", "thumbnails": {"high": {"url": P + "f%d.jpg" % (3 + ord(i[0]) - 97)}}}} for i in ids]}
+    return None
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): open("asked.txt", "a").write(self.path.split("api_key")[0] + "\n")
     def do_GET(self):
         u = urlparse(self.path); q = parse_qs(u.query); p = u.path; self.log_message()
-        if p == "/search/movie": r = {"results": [{"id": i, "title": t, "release_date": d} for i, (t, d, _) in FILMS.items() if t.lower() in q["query"][0].lower()]}
+        if p.startswith("/i.ytimg.com/"):
+            b = open("films/f%d.jpg" % (4 if "/g1/" in p else 2 if "/g2/" in p else 6), "rb").read(); self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b); return
+        if ".com/" in p[:30] and tube(p, q) is not None: r = tube(p, q)
+        elif p == "/search/movie": r = {"results": [{"id": i, "title": t, "release_date": d} for i, (t, d, _) in FILMS.items() if t.lower() in q["query"][0].lower()]}
         elif p.startswith("/search/") and not p.startswith("/search/tmdb/"): r = {"results": []}
         elif p.startswith("/movie/"):
             i = int(p.split("/")[-1]); t, d, n = FILMS[i]; r = {"id": i, "title": t, "release_date": d, "overview": "Found by the app itself.", "genres": [{"name": "Drama"}], "runtime": 99, "vote_average": 6.9, "backdrop_path": D + "f%d.jpg" % n, "poster_path": D + "p%d.jpg" % n}

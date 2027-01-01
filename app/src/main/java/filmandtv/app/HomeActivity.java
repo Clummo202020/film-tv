@@ -167,7 +167,7 @@ public class HomeActivity extends Activity {
             List<Library.Row> found = new ArrayList<>();
             try {
                 Library library = Library.open(this);
-                if (library != null) found = library.rows();
+                if (library != null) { found = library.rows(); Tube.get(this).addTo(found); }
                 else problem = "Welcome to Film & TV.\n\nTo bring your library over, open Film & TV in Kodi and choose\nCopy to the new app. Then come back here.";
                 if (library != null && found.isEmpty()) problem = "Your library is empty.";
             } catch (Exception e) {
@@ -176,7 +176,7 @@ public class HomeActivity extends Activity {
             }
             List<Library.Row> ready = found;
             String say = problem;
-            runOnUiThread(() -> { opening = false; if (!isDestroyed()) { use(ready, say); if (!paused && !Scanner.isBusy()) scan(false); } });
+            runOnUiThread(() -> { opening = false; if (!isDestroyed()) { use(ready, say); if (!paused && !Scanner.isBusy()) scan(false); if (!paused && Library.get() != null) Tube.get(this).refresh(this, false, this::load); } });
         }).start();
     }
 
@@ -285,6 +285,7 @@ public class HomeActivity extends Activity {
     }
 
     private void open(Item item) {
+        if (Tube.owns(item)) { Tube.get(this).open(this, item, this::load); return; }
         switch (item.action) {
             case "tv": case "movie": startActivity(new Intent(this, ListActivity.class).putExtra("kind", item.action)); return;
             case "search": ask(); return;
@@ -298,7 +299,7 @@ public class HomeActivity extends Activity {
     private void ask() {
         EditText typed = new EditText(this);
         typed.setSingleLine();
-        new AlertDialog.Builder(this).setTitle("Search your library").setView(typed).setPositiveButton("Search", (d, n) -> {
+        new AlertDialog.Builder(this).setTitle("Search your library").setView(Look.field(this, typed)).setPositiveButton("Search", (d, n) -> {
             String query = typed.getText().toString().trim();
             if (!query.isEmpty()) startActivity(new Intent(this, ListActivity.class).putExtra("query", query));
         }).show();
@@ -308,32 +309,40 @@ public class HomeActivity extends Activity {
 
     private void settings() {
         Library library = Library.get();
+        SharedPreferences held = getSharedPreferences("settings", MODE_PRIVATE);
         String version = "";
         try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { Log.w("FilmTV", e); }
-        String[] names = new String[SETTINGS.length + 2];
-        for (int n = 0; n < SETTINGS.length; n++) names[n] = SETTINGS[n][1] + ":   " + (library.setting(SETTINGS[n][0]) ? "On" : "Off");
-        names[SETTINGS.length] = "Scan for changes";
-        SharedPreferences held = getSharedPreferences("settings", MODE_PRIVATE);
-        names[SETTINGS.length + 1] = "Fanart.tv personal key:   " + (held.getString("fanart_key", "").isEmpty() ? "None" : "Set");
-        new AlertDialog.Builder(this).setTitle("Film & TV " + version).setItems(names, (d, n) -> {
-            if (n == SETTINGS.length) { scan(true); return; }
-            if (n > SETTINGS.length) {
-                EditText typed = new EditText(this);
-                typed.setText(held.getString("fanart_key", ""));
-                typed.setSingleLine();
-                new AlertDialog.Builder(this).setTitle("Fanart.tv personal key").setView(typed).setPositiveButton("Save", (e, m) -> {
-                    held.edit().putString("fanart_key", typed.getText().toString().trim()).apply();
-                    say("Saved. Seasons will use it from now on.");
-                }).show();
-                return;
-            }
-            library.toggle(SETTINGS[n][0]);
-            load();
-            settings();
-        }).show();
+        List<String> names = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        for (String[] one : SETTINGS) {
+            names.add(one[1] + ":   " + (library.setting(one[0]) ? "On" : "Off"));
+            actions.add(() -> { library.toggle(one[0]); load(); settings(); });
+        }
+        if (Tube.get(this).hasConcerts()) {
+            String[] orders = {"playlist", "artist", "shuffled"}, called = {"As in the playlist", "By artist", "Shuffled each day"};
+            int now = Math.max(0, java.util.Arrays.asList(orders).indexOf(held.getString("concerts_order", "playlist")));
+            names.add("Order of concerts:   " + called[now]);
+            actions.add(() -> { held.edit().putString("concerts_order", orders[(now + 1) % 3]).apply(); load(); settings(); });
+            int removed = Tube.get(this).removed();
+            if (removed > 0) { names.add("Removed concerts:   " + removed); actions.add(() -> startActivity(new Intent(this, ListActivity.class).putExtra("page", "removed"))); }
+        }
+        names.add("Scan for changes");
+        actions.add(() -> scan(true));
+        names.add("Fanart.tv personal key:   " + (held.getString("fanart_key", "").isEmpty() ? "None" : "Set"));
+        actions.add(() -> {
+            EditText typed = new EditText(this);
+            typed.setText(held.getString("fanart_key", ""));
+            typed.setSingleLine();
+            new AlertDialog.Builder(this).setTitle("Fanart.tv personal key").setView(Look.field(this, typed)).setPositiveButton("Save", (e, m) -> {
+                held.edit().putString("fanart_key", typed.getText().toString().trim()).apply();
+                say("Saved. Seasons will use it from now on.");
+            }).show();
+        });
+        new AlertDialog.Builder(this).setTitle("Film & TV " + version).setItems(names.toArray(new String[0]), (d, n) -> actions.get(n).run()).show();
     }
 
     private void menu(Item item) {
+        if (Tube.owns(item)) { Tube.get(this).menu(this, item, "", this::load); return; }
         if (!item.action.isEmpty()) { open(item); return; }
         List<String> names = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
@@ -361,7 +370,7 @@ public class HomeActivity extends Activity {
         typed.setText(item.title);
         typed.setSingleLine();
         typed.setSelectAllOnFocus(true);
-        new AlertDialog.Builder(this).setTitle("Search for the right title").setView(typed).setPositiveButton("Search", (d, n) -> results(item, typed.getText().toString().trim())).show();
+        new AlertDialog.Builder(this).setTitle("Search for the right title").setView(Look.field(this, typed)).setPositiveButton("Search", (d, n) -> results(item, typed.getText().toString().trim())).show();
     }
 
     private void results(Item item, String title) {
