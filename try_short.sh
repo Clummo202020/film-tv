@@ -19,7 +19,7 @@ a shell am start -n filmandtv.app/.HomeActivity; sleep 9; shot 01
 again() { a shell am force-stop filmandtv.app; a shell am start -n filmandtv.app/.HomeActivity; sleep 7; }
 a shell "cp /sdcard/Movies/film.mkv /sdcard/Movies/12-8.mkv; cp /sdcard/Movies/film.mkv /sdcard/Movies/24-27.mkv"
 # the audio offset, later and earlier, as measured against the pictures
-again; key DPAD_UP 2; key DPAD_UP 2; key DPAD_UP 2; key DPAD_UP 2; key DPAD_RIGHT 2; key DPAD_CENTER 16; shot 20; hold DPAD_CENTER 2; for n in 1 2 3 4; do key DPAD_DOWN 0; done; key DPAD_CENTER 8; shot 21
+again; key DPAD_CENTER 2; key DPAD_UP 2; key DPAD_UP 2; key DPAD_UP 2; key DPAD_UP 2; key DPAD_RIGHT 2; key DPAD_CENTER 16; shot 20; hold DPAD_CENTER 2; for n in 1 2 3 4; do key DPAD_DOWN 0; done; key DPAD_CENTER 8; shot 21
 key DPAD_CENTER 1; for n in 1 2 3; do key DPAD_RIGHT 0; done; shot 22; key DPAD_CENTER 1; for n in 1 2 3 4 5 6 7 8; do key DPAD_RIGHT 0; done; shot 23
 key BACK 1; shot 24; key BACK 8; shot 25
 key DPAD_CENTER 1; for n in 1 2 3; do key DPAD_RIGHT 0; done; key DPAD_CENTER 1; for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do key DPAD_LEFT 0; done; key BACK 0; key BACK 8; shot 26
