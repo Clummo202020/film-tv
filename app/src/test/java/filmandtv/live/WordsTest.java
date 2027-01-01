@@ -126,4 +126,28 @@ public class WordsTest {
         assertFalse(same("Leeds United v Everton", "World Darts Championship"));
         assertFalse(same("Stateside: Tampa", "World Darts Championship"));
     }
+
+    private static boolean idle(String name, boolean known, boolean something) {
+        Channel one = new Channel();
+        one.name = name;
+        Names.tidy(one);
+        return Names.idle(one, known, something, 1798833600000L);  // 8pm on 1 January 2027
+    }
+
+    @Test public void idle() {
+        assertTrue(idle("AU (STAN 40) | No event streaming", false, false));
+        assertTrue(idle("CA (TSN+ 055) | (2098-12-31 08:00:11)", false, false));
+        assertTrue(idle("UEFA | 08 -", true, false));
+        assertTrue(idle("PPV EVENT 33", false, false));
+        assertTrue(idle("End | Spurs vs. Bournemouth | all | 26-12-2026 | 15:45 (GMT) | 8K EXCLUSIVE | CA: SOCCER PPV 11", false, false));
+        assertTrue(idle("US (Paramount 001) | Sheffield United vs. Middlesbrough (2026-12-26 08:20:00)", false, false));
+        assertFalse(idle("US (Paramount 051) | Cagliari vs. Sassuolo (2027-01-11 13:20:00)", true, false));
+        assertFalse(idle("AU (STAN 01) | Leeds United v Everton (2027-01-02 06:50:00)", true, false));  // that is 7.50pm here
+        assertTrue(idle("AU (STAN 01) | Leeds United v Everton (2027-01-02 03:50:00)", true, false));
+        assertFalse(idle("UEFA | 13 - Sheriff Tiraspol vs Servette 20.00", true, true));
+        assertTrue(idle("UEFA | 13 - Sheriff Tiraspol vs Servette 20.00", true, false));
+        assertFalse(idle("UEFA | 13 - Sheriff Tiraspol vs Servette 20.00", false, false));
+        assertFalse(idle("Sky Sports Main Event", false, false));
+        assertFalse(idle("TNT Sports 1", true, false));
+    }
 }

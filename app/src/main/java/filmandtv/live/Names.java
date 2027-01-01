@@ -17,23 +17,52 @@ final class Names {
             LABEL = Pattern.compile("^(?<label>[A-Za-z][A-Za-z+. ]{1,24}?\\s*\\d{1,3})\\s*(?:[:|]|\\s-\\s)\\s*(?<rest>.*)$"),
             // A vs B @ Dec 26 1:00 PM :NBA 01, :Viaplay IS 41
             AFTER = Pattern.compile("^(?<rest>.*?)\\s*(?:@\\s*[A-Z][a-z]{2}\\s+\\d{1,2}\\s+[\\d:]+\\s*(?:[AP]M)?\\s*)?:\\s*(?<label>[A-Za-z][A-Za-z+ ]*\\d{1,3})$"),
+            BARE = Pattern.compile("(?i)^(?:ppv event|live event|pdc board|pdc event|mlb|nba|nfl|nhl|epl)\\s*\\d{1,3}$"),
+            DATED = Pattern.compile("\\((\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d)\\)\\s*$"),
             EVENTS = Pattern.compile("(?i).*(event|ppv|epl|mlb|nba|nfl|nhl|mls|pdc|live|stan|peacock|paramount|tsn|sn\\+|board).*");
 
-    static String event(String name) {
-        name = name.replaceAll("\\s+", " ").trim();
-        Matcher m = SLOT.matcher(name);
-        if (m.matches()) return or(m.group("rest"), m.group("a") != null ? m.group("a") : m.group("b") + " " + m.group("n"));
-        m = IDLE.matcher(name);
-        if (m.matches()) return m.group("slot").trim();
-        m = STATUS.matcher(name);
-        if (m.matches()) return or(m.group("rest"), name);
-        m = NUMBER.matcher(name);
-        if (m.matches()) return or(m.group("rest"), m.group("label") + " " + m.group("n"));
-        m = LABEL.matcher(name);
-        if (m.matches() && (EVENTS.matcher(m.group("label")).matches() || name.contains("start:"))) return or(m.group("rest"), m.group("label"));
-        m = AFTER.matcher(name);
-        if (m.matches()) return or(m.group("rest"), m.group("label"));
-        return name;
+    static String event(String name) { Channel one = new Channel(); one.name = name; tidy(one); return one.name; }
+
+    /** Gives a channel its short name, and notes whether it is a place for events, and when its event starts. */
+    static void tidy(Channel one) {
+        String name = one.name.replaceAll("\\s+", " ").trim();
+        one.name = name;
+        Matcher m;
+        if ((m = SLOT.matcher(name)).matches()) slot(one, m.group("rest"), m.group("a") != null ? m.group("a") : m.group("b") + " " + m.group("n"));
+        else if ((m = IDLE.matcher(name)).matches()) slot(one, "", m.group("slot").trim());
+        else if ((m = STATUS.matcher(name)).matches()) { slot(one, m.group("rest"), name); if (name.matches("(?i)^end(ed)?\\s*\\|.*")) one.empty = true; }
+        else if ((m = NUMBER.matcher(name)).matches()) slot(one, m.group("rest"), m.group("label") + " " + m.group("n"));
+        else if ((m = LABEL.matcher(name)).matches() && (EVENTS.matcher(m.group("label")).matches() || name.contains("start:"))) slot(one, m.group("rest"), m.group("label"));
+        else if ((m = AFTER.matcher(name)).matches()) slot(one, m.group("rest"), m.group("label"));
+        else if (BARE.matcher(name).matches()) { one.slot = one.empty = true; }
+        one.starts = starts(name);
+    }
+
+    private static void slot(Channel one, String rest, String slot) {
+        one.slot = true;
+        one.name = or(rest, slot);
+        one.empty = one.name.equals(slot.trim());
+    }
+
+    /** "US (Peacock 003) | ... (2026-10-20 14:50:05)": American names are in New York's time, and Australian ones in Sydney's. */
+    private static long starts(String name) {
+        Matcher m = DATED.matcher(name);
+        if (!m.find()) return 0;
+        try {
+            java.text.SimpleDateFormat as = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT);
+            as.setTimeZone(java.util.TimeZone.getTimeZone(name.startsWith("AU") ? "Australia/Sydney" : "America/New_York"));
+            return as.parse(m.group(1)).getTime();
+        } catch (java.text.ParseException e) { return 0; }
+    }
+
+    /** Whether there is nothing to see on it: the guide says whether it has anything on or to come, where it knows the channel. */
+    static boolean idle(Channel one, boolean known, boolean something, long now) {
+        if (!one.slot) return false;
+        if (one.empty) return true;
+        long hour = 3600_000L;
+        if (one.starts > now + 1000 * 24 * hour) return true;
+        if (one.starts > 0) return now > one.starts + 4 * hour && !(known && something) || known && !something && now > one.starts + 2 * hour;
+        return known && !something;
     }
 
     /** The event without its dates and times, or this when there is no event. */

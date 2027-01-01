@@ -48,6 +48,7 @@ public class MainActivity extends Activity {
     private String group = "";  // the group that up and down go through
     private Channel playing;
     private long refreshed, backAt;
+    private int minutes;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -55,6 +56,7 @@ public class MainActivity extends Activity {
         look = new Look(this);
         lists = new Lists(this);
         guide = new Guide(getApplicationContext(), this::redraw);
+        guide.fresh = this::events;
         page = new FrameLayout(this);
         grid = new GuideView(this, look, guide);
         page.addView(grid, new FrameLayout.LayoutParams(-1, -1));
@@ -107,6 +109,7 @@ public class MainActivity extends Activity {
                 if (lists.none()) { setup(0); return; }
                 lists.use(kept);
                 filled();
+                events();
             });
         }).start();
     }
@@ -153,6 +156,23 @@ public class MainActivity extends Activity {
     private void trouble(String words) { message.setText(words); }
 
     // ---- the channels
+
+    /** Shows the places for events that have one, and hides the others. */
+    private void events() {
+        guide.busy((known, busy) -> {
+            if (isDestroyed() || lists.all.isEmpty() || setup != null) return;
+            lists.events(known, busy);
+            List<String> before = shown();
+            lists.use(lists.all);
+            if (!before.equals(shown())) filled();
+        });
+    }
+
+    private List<String> shown() {
+        List<String> keys = new ArrayList<>();
+        for (List<Channel> each : lists.groups.values()) for (Channel one : each) keys.add(one.key);
+        return keys;
+    }
 
     /** The channels are here, for the first time or again. */
     private void filled() {
@@ -394,9 +414,10 @@ public class MainActivity extends Activity {
     }
 
     private void settings() {
-        new AlertDialog.Builder(this).setTitle("Live TV " + version()).setItems(new String[] {"Playlist 1:   " + site(lists.link(0)), "Playlist 2:   " + site(lists.link(1)), "Match the TV to the picture:   " + (setting("matching", true) ? "On" : "Off"), "Refresh the channels and guide"}, (d, n) -> {
+        new AlertDialog.Builder(this).setTitle("Live TV " + version()).setItems(new String[] {"Playlist 1:   " + site(lists.link(0)), "Playlist 2:   " + site(lists.link(1)), "Match the TV to the picture:   " + (setting("matching", true) ? "On" : "Off"), "Hide event channels with nothing on:   " + (lists.hiding() ? "On" : "Off"), "Refresh the channels and guide"}, (d, n) -> {
             if (n < 2) { setup(n); return; }
             if (n == 2) { flip("matching", true); say(setting("matching", true) ? "The TV will match each channel" : "The TV will stay as it is"); return; }
+            if (n == 3) { flip("hiding", true); lists.use(lists.all); filled(); return; }
             say("Refreshing");
             refresh(true);
         }).show();
@@ -540,6 +561,7 @@ public class MainActivity extends Activity {
             if (!full) grid.tick();
             panel.invalidate();
             bar.invalidate();
+            if (++minutes % 5 == 0) events();
             if (setup == null && SystemClock.elapsedRealtime() - refreshed > REFRESH) refresh(false);
             later.postDelayed(this, 60000 - System.currentTimeMillis() % 60000 + 50);
         }

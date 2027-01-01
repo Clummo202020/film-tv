@@ -14,6 +14,10 @@ def playlist():
         d = gzip.decompress(d) if f.endswith("gz") else d
         guides[f] = re.findall(r'<channel id="([^"]+)">\s*<display-name[^>]*>([^<]+)', d.decode())
     groups = G + [("Events", [(b, a, "ts") for a, b in guides["events_epg.xml"]]), ("Premier League", [(b, a, "ts") for a, b in guides["football_epg.xml"]]), ("World Sport", [(b, a, "ts") for a, b in guides["SPORT_epg.xml.gz"]]), ("USA", [(b, a, "ts") for a, b in guides["USA_epg.xml.gz"]]), ("General", [(b, a, "ts") for a, b in guides["GENERAL_epg.xml.gz"]])]
+    import datetime
+    t = lambda h: (datetime.datetime.utcnow() + datetime.timedelta(hours=h - 5)).strftime("%Y-%m-%d %H:%M:%S")
+    groups.insert(3, ("Paramount+", [(f"US (Paramount 001) | On Now v Visible ({t(-1)})", "", "ts"), (f"US (Paramount 002) | Over v Hidden ({t(-9)})", "", "ts"), ("US (Paramount 003) | (2098-12-31 08:00:11)", "", "ts"), (f"US (Paramount 004) | Later v Visible ({t(30)})", "", "ts"), ("US (Paramount 005)", "", "ts")]))
+    groups.insert(4, ("Stan Sport", [("AU (STAN 40) | No event streaming", "", "ts"), ("AU (STAN 41)", "", "ts")]))
     n = 0; C = []; K = []
     for group, channels in groups:
         for name, id, kind in channels:

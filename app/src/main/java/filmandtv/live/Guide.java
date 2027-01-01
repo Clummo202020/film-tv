@@ -88,6 +88,19 @@ final class Guide extends SQLiteOpenHelper {
         return null;
     }
 
+    interface Busy { void are(Set<String> known, Set<String> busy); }
+
+    /** Which channels the guide knows, and which of them have something on or to come. Answers on the main thread. */
+    void busy(Busy answer) {
+        reading.execute(() -> {
+            Set<String> known = new HashSet<>(), busy = new HashSet<>();
+            try (Cursor rows = getReadableDatabase().rawQuery("select distinct id, title like 'No streams available%' or title like 'This event has%' or title = 'Premier League Live' or title like 'No new event%' from p where file = 0 and stop > ?", new String[] {String.valueOf(System.currentTimeMillis())})) {
+                while (rows.moveToNext()) { known.add(rows.getString(0)); if (rows.getInt(1) == 0) busy.add(rows.getString(0)); }
+            } catch (RuntimeException e) { Log.w("LiveTV", "events", e); }
+            main.post(() -> answer.are(known, busy));
+        });
+    }
+
     /** Which guide ids have this live event on now. Answers on the main thread. */
     void same(String title, java.util.function.Consumer<Set<String>> answer) {
         reading.execute(() -> {
@@ -140,7 +153,9 @@ final class Guide extends SQLiteOpenHelper {
         });
     }
 
-    private void renewed() { version++; kept.evictAll(); changed.run(); }
+    Runnable fresh = () -> { };
+
+    private void renewed() { version++; kept.evictAll(); changed.run(); fresh.run(); }
 
     private boolean fetch(int file, Set<String> wanted, boolean again) throws Exception {
         long began = System.currentTimeMillis();

@@ -111,7 +111,7 @@ final class Lists {
                 if (slot == 0) first.add(one.group);
                 else if (first.contains(one.group)) one.group += " (2)";
                 one.key = Integer.toHexString(one.url.hashCode()) + "-" + Integer.toHexString(one.name.hashCode());
-                one.name = Names.event(one.name);
+                Names.tidy(one);
                 both.add(one);
             }
         }
@@ -120,13 +120,30 @@ final class Lists {
         return both;
     }
 
-    void use(List<Channel> channels) {
+    private Set<String> known = new HashSet<>(), busy = new HashSet<>();  // the guide's channels, and those with something on or to come
+
+    void events(Set<String> known, Set<String> busy) { this.known = known; this.busy = busy; }
+
+    boolean hiding() { return settings.getBoolean("hiding", true); }
+
+    /** All but the places for events that have none. */
+    private List<Channel> shown(String watching) {
+        if (!hiding()) return all;
+        List<Channel> shown = new ArrayList<>();
+        long now = System.currentTimeMillis();
+        for (Channel one : all) if (one.key.equals(watching) || !Names.idle(one, known.contains(one.id), busy.contains(one.id), now)) shown.add(one);
+        return shown;
+    }
+
+    void use(List<Channel> channels) { use(channels, last("channel")); }
+
+    private void use(List<Channel> channels, String watching) {
         all = channels;
         Map<String, List<Channel>> made = new LinkedHashMap<>();
         List<Channel> mine = new ArrayList<>();
         for (String key : favourites()) { Channel one = find(key); if (one != null && !mine.contains(one)) mine.add(one); }
         if (!mine.isEmpty()) made.put(FAVOURITES, mine);
-        made.putAll(Playlist.groups(all));
+        made.putAll(Playlist.groups(shown(watching)));
         groups = made;
     }
 
