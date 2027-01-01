@@ -115,7 +115,7 @@ final class Watch implements AnalyticsListener {
             DefaultExtractorsFactory readers = new DefaultExtractorsFactory().setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES);
             DefaultHttpDataSource.Factory web = new DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(10000).setReadTimeoutMs(10000).setTransferListener(traffic);
             player = new ExoPlayer.Builder(context, renderers).setMediaSourceFactory(new DefaultMediaSourceFactory(web, readers))
-                    .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(30000, 60000, 1500, 3000).setTargetBufferBytes(100 << 20).setPrioritizeTimeOverSizeThresholds(false).build())
+                    .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(30000, 60000, 2000, 5000).setTargetBufferBytes(100 << 20).setPrioritizeTimeOverSizeThresholds(false).build())
                     .setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true).build();
             player.addAnalyticsListener(this);
             player.setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF);
