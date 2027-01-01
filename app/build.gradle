@@ -1,0 +1,21 @@
+plugins { id "com.android.application" version "8.12.0" }
+def decoder = providers.gradleProperty("decoder").get()
+def media3 = decoder.split(/\+/)[0]
+android {
+    namespace "filmandtv.live"
+    compileSdk 36
+    defaultConfig { applicationId "filmandtv.live"; minSdk 26; targetSdk 29; versionCode 1; versionName "0.1" }
+    signingConfigs { debug { storeFile file(System.getProperty("user.home") + "/livetv.keystore"); storePassword "android"; keyAlias "test"; keyPassword "android" } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    testOptions { unitTests.returnDefaultValues = true }
+    lint { abortOnError false; checkReleaseBuilds false }
+}
+dependencies {
+    implementation "androidx.media3:media3-exoplayer:$media3"
+    implementation "androidx.media3:media3-exoplayer-hls:$media3"
+    implementation "androidx.media3:media3-ui:$media3"
+    implementation "org.jellyfin.media3:media3-ffmpeg-decoder:$decoder"
+    implementation "com.github.bumptech.glide:glide:4.16.0"
+    testImplementation "junit:junit:4.13.2"
+    testImplementation "org.json:json:20240303"
+}

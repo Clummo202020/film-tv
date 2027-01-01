@@ -1,0 +1,29 @@
+mkdir -p shots hls
+a() { timeout 60 adb "$@" || echo "FAILED: adb $*"; }
+shot() { timeout 30 adb exec-out screencap -p > shots/$1.png; }
+key() { a shell input keyevent "$1"; sleep "$2"; }
+hold() { a shell input keyevent --longpress "$1"; sleep "$2"; }
+ffmpeg -v error -y -f lavfi -i testsrc2=s=1280x720:r=50 -f lavfi -i sine=440 -t 20 -c:v libx264 -preset veryfast -g 50 -pix_fmt yuv420p -c:a mp2 one.ts
+ffmpeg -v error -y -f lavfi -i smptehdbars=s=1280x720:r=50 -f lavfi -i sine=300 -t 20 -c:v libx264 -preset veryfast -g 50 -pix_fmt yuv420p -c:a ac3 two.ts
+ffmpeg -v error -re -stream_loop -1 -i two.ts -c copy -f hls -hls_time 2 -hls_list_size 5 -hls_flags delete_segments hls/live.m3u8 &
+python3 fake_tv.py > shots/served.txt 2>&1 &
+{
+sleep 25
+a shell settings put global verifier_verify_adb_installs 0
+a shell settings put system time_12_24 12; a shell setprop persist.sys.timezone Europe/London
+for n in 1 2 3; do timeout 90 adb install --no-streaming -r -g livetv.apk && break; echo "install again"; sleep 10; done
+a logcat -c
+a shell am start -n filmandtv.live/.MainActivity; sleep 6; shot 01
+key DPAD_CENTER 2; a shell input text 10.0.2.2:8000/nothing; sleep 1; shot 02; key ENTER 1; key DPAD_CENTER 1; key DPAD_CENTER 6; shot 03
+key DPAD_UP 1; key DPAD_CENTER 2; a shell input keyevent KEYCODE_MOVE_END; for n in 1 2 3 4 5 6 7; do key DEL 0; done; a shell input text my; sleep 1; key ENTER 1; key DPAD_CENTER 8; shot 04; sleep 75; shot 05
+key DPAD_DOWN 1; key DPAD_RIGHT 1; shot 06; key DPAD_RIGHT 1; key DPAD_RIGHT 1; key DPAD_RIGHT 2; shot 07; key DPAD_CENTER 1; shot 08; key BACK 2; shot 09
+for n in 1 2 3 4; do key DPAD_DOWN 0; done; sleep 1; shot 10; key DPAD_CENTER 5; shot 11; sleep 4; shot 12
+key DPAD_UP 1; shot 13; sleep 3; key DPAD_LEFT 2; shot 14; key DPAD_LEFT 2; shot 15; key DPAD_DOWN 1; key DPAD_CENTER 2; shot 16; key DPAD_DOWN 1; key DPAD_CENTER 14; shot 17; key DPAD_UP 5; shot 18
+key DPAD_CENTER 3; shot 19; hold DPAD_CENTER 2; shot 20; key DPAD_CENTER 2; shot 21; key DPAD_LEFT 2; shot 22; for n in 1 2 3 4 5; do key DPAD_DOWN 0; done; sleep 1; key DPAD_CENTER 3; shot 23
+key DPAD_UP 1; shot 24; key DPAD_RIGHT 2; shot 25; key DPAD_DOWN 1; for n in 1 2 3 4 5 6 7 8; do key CHANNEL_DOWN 0; done; sleep 2; shot 26
+key MENU 2; shot 27; key BACK 1; key HOME 4; a shell am start -n filmandtv.live/.MainActivity; sleep 6; shot 28
+a shell am force-stop filmandtv.live; a shell am start -n filmandtv.live/.MainActivity; sleep 3; shot 29; sleep 12; shot 30
+a shell dumpsys meminfo filmandtv.live | grep -E "TOTAL|Java Heap"
+} 2>&1 | tee shots/steps.txt
+timeout 30 adb logcat -d -s LiveTV AndroidRuntime > shots/log.txt
+kill %1 %2

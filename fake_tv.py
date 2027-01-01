@@ -1,0 +1,47 @@
+"""A pretend provider: a playlist with real guide ids, and streams that never end."""
+import subprocess, sys, gzip, io, urllib.request, re
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from PIL import Image, ImageDraw
+H = "http://10.0.2.2:8000"
+G = [("Sky Sports UK", [("Sky Sports Main Event", "UK.SkySportsMainEvent", "ts"), ("Sky Sports Premier League", "UK.SkySportsPremierLeague", "ts2"), ("Sky Sports Football", "UK.SkySportsFootball", "hls"), ("Sky Sports F1", "UK.SkySportsF1", "ts"), ("Sky Sports Cricket", "UK.SkySportsCricket", "ts"), ("Sky Sports Golf", "UK.SkySportsGolf", "ts"), ("Sky Sports Mix", "UK.SkySportsMix", "ts"), ("Sky Sports News", "UK.SkySportsNews", "ts")]),
+     ("TNT Sports", [("TNT Sports %d" % n, "UK.TNTSports%d" % n, "broken" if n == 2 else "ts") for n in range(1, 6)]),
+     ("UK Freeview", [("BBC One", "UK.BBCOne", "ts"), ("BBC Two", "UK.BBCTwo", "ts"), ("ITV1", "UK.ITV1", "ts"), ("No guide", "", "ts")])]
+def playlist():
+    out = ["#EXTM3U"]; guides = {}
+    for f in ("events_epg.xml", "football_epg.xml", "SPORT_epg.xml.gz", "USA_epg.xml.gz", "GENERAL_epg.xml.gz"):
+        d = urllib.request.urlopen("https://raw.githubusercontent.com/Clummo202020/epg/main/" + f).read()
+        d = gzip.decompress(d) if f.endswith("gz") else d
+        guides[f] = re.findall(r'<channel id="([^"]+)">\s*<display-name[^>]*>([^<]+)', d.decode())
+    groups = G + [("Events", [(b, a, "ts") for a, b in guides["events_epg.xml"]]), ("Premier League", [(b, a, "ts") for a, b in guides["football_epg.xml"]]), ("World Sport", [(b, a, "ts") for a, b in guides["SPORT_epg.xml.gz"]]), ("USA", [(b, a, "ts") for a, b in guides["USA_epg.xml.gz"]]), ("General", [(b, a, "ts") for a, b in guides["GENERAL_epg.xml.gz"]])]
+    n = 0
+    for group, channels in groups:
+        for name, id, kind in channels:
+            n += 1; logo = f' tvg-logo="{H}/logo/{n}.png"' if n < 14 and n != 4 else ""
+            out.append(f'#EXTINF:-1 tvg-id="{id}"{logo} group-title="{group}",{name}\n{H}/{kind}/{n}' + (".m3u8" if kind == "hls" else ""))
+    print(n, "channels", flush=True)
+    return "\n".join(out).encode()
+LIST = playlist()
+class Do(BaseHTTPRequestHandler):
+    def log_message(self, *a): print(self.path, self.headers.get("User-Agent", "")[:40], flush=True)
+    def give(self, what, kind, code=200):
+        self.send_response(code); self.send_header("Content-Type", kind); self.send_header("Content-Length", str(len(what))); self.end_headers(); self.wfile.write(what)
+    def do_GET(self):
+        p = self.path
+        if p == "/my": self.send_response(302); self.send_header("Location", "/list.m3u"); self.end_headers()
+        elif p == "/list.m3u": self.give(LIST, "audio/mpegurl")
+        elif p.startswith("/logo/"):
+            im = Image.new("RGBA", (200, 110)); d = ImageDraw.Draw(im); n = int(p[6:-4]); d.rounded_rectangle([5, 5, 195, 105], 20, fill=(n * 37 % 200 + 40, n * 71 % 200 + 20, n * 113 % 200 + 40, 255)); b = io.BytesIO(); im.save(b, "PNG"); self.give(b.getvalue(), "image/png")
+        elif p.startswith("/hls/"): self.give(open("hls/live.m3u8", "rb").read(), "application/vnd.apple.mpegurl")
+        elif p.startswith("/hls/live") or p.endswith(".ts"): self.give(open("hls/" + p.split("/")[-1], "rb").read(), "video/mp2t")
+        elif p.startswith("/ts"):
+            self.send_response(200); self.send_header("Content-Type", "video/mp2t"); self.end_headers()
+            job = subprocess.Popen(["ffmpeg", "-v", "error", "-re", "-stream_loop", "-1", "-i", "two.ts" if p.startswith("/ts2") else "one.ts", "-c", "copy", "-f", "mpegts", "-"], stdout=subprocess.PIPE)
+            try:
+                while True:
+                    b = job.stdout.read(18800)
+                    if not b: break
+                    self.wfile.write(b)
+            except OSError: pass
+            finally: job.kill()
+        else: self.give(b"no", "text/plain", 404)
+ThreadingHTTPServer(("0.0.0.0", 8000), Do).serve_forever()

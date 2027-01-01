@@ -1,0 +1,455 @@
+package filmandtv.live;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.text.InputType;
+import android.util.Log;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+import androidx.media3.ui.PlayerView;
+import java.util.ArrayList;
+import java.util.List;
+
+/** One screen: the guide with the picture in its corner, or the picture on its own. */
+public class MainActivity extends Activity {
+    private static final long REFRESH = 30 * 60000L;
+    private final Handler later = new Handler(Looper.getMainLooper());
+    private Look look;
+    private Lists lists;
+    private Guide guide;
+    private GuideView grid;
+    private Panel panel;
+    private Bar bar;
+    private Watch watch;
+    private FrameLayout page, picture, setup;
+    private View corners;
+    private TextView message;
+    private boolean full, held, going, fetching;
+    private String group = "";  // the group that up and down go through
+    private Channel playing;
+    private long refreshed, backAt;
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        look = new Look(this);
+        lists = new Lists(this);
+        guide = new Guide(getApplicationContext(), this::redraw);
+        page = new FrameLayout(this);
+        grid = new GuideView(this, look, guide);
+        page.addView(grid, new FrameLayout.LayoutParams(-1, -1));
+        picture = new FrameLayout(this);
+        PlayerView player = new PlayerView(this);
+        player.setUseController(false);
+        player.setFocusable(false);
+        player.setShutterBackgroundColor(0xFF08080A);
+        picture.addView(player, new FrameLayout.LayoutParams(-1, -1));
+        message = words(26, 0);
+        message.setGravity(Gravity.CENTER);
+        picture.addView(message, new FrameLayout.LayoutParams(-1, -1));
+        corners = new Corners(this);
+        picture.addView(corners, new FrameLayout.LayoutParams(-1, -1));
+        page.addView(picture);
+        bar = new Bar(this, look, guide);
+        bar.setVisibility(View.GONE);
+        page.addView(bar, new FrameLayout.LayoutParams(-1, -1));
+        panel = new Panel(this, look, guide);
+        panel.setVisibility(View.GONE);
+        page.addView(panel, new FrameLayout.LayoutParams(-1, -1));
+        watch = new Watch(this, player, this::trouble);
+        setContentView(page);
+        full(false);
+        new Thread(() -> {
+            List<Channel> kept = lists.kept();
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                if (lists.none()) { setup(0); return; }
+                lists.use(kept);
+                filled();
+            });
+        }).start();
+    }
+
+    private int px(float size) { return Math.round(size * look.scale); }
+
+    private TextView words(int size, int weight) {
+        TextView view = new TextView(this);
+        view.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * look.scale);
+        view.setTextColor(Look.WHITE);
+        view.setTypeface(getResources().getFont(weight == 0 ? R.font.inter : weight == 1 ? R.font.inter_semibold : R.font.inter_bold));
+        return view;
+    }
+
+    private void redraw() { grid.invalidate(); panel.invalidate(); bar.invalidate(); }
+
+    private void trouble(String words) { message.setText(words); }
+
+    // ---- the channels
+
+    /** The channels are here, for the first time or again. */
+    private void filled() {
+        Channel last = lists.find(playing != null ? playing.key : lists.last("channel"));
+        if (group.isEmpty()) group = lists.last("group");
+        if (!lists.groups.containsKey(group)) group = last != null ? last.group : lists.groups.isEmpty() ? "" : lists.groups.keySet().iterator().next();
+        List<Channel> here = lists.groups.get(group);
+        if (last == null && playing == null && here != null) last = here.get(0);
+        boolean browsing = playing != null && !full;
+        grid.fill(lists, browsing ? grid.group() : group, browsing && grid.channel() != null ? grid.channel() : last);
+        if (playing == null && last != null) play(last, 0);
+    }
+
+    private void play(Channel one, int wait) {
+        playing = one;
+        grid.playing(one.key);
+        lists.last("channel", one.key);
+        lists.last("group", group);
+        later.removeCallbacks(begin);
+        later.postDelayed(begin, wait);
+    }
+
+    private final Runnable begin = new Runnable() { @Override public void run() { if (going && playing != null) watch.play(playing); } };
+
+    /** To the next channel of the group, or the one before. */
+    private void step(int by) {
+        List<Channel> all = lists.groups.get(group);
+        if (all == null || all.isEmpty()) return;
+        int at = -1;
+        for (int n = 0; n < all.size(); n++) if (playing != null && all.get(n).key.equals(playing.key)) { at = n; break; }
+        play(all.get(Math.floorMod(at + by, all.size())), 350);  // not for each one passed on the way
+        about();
+    }
+
+    private final Runnable unbar = new Runnable() { @Override public void run() { bar.hide(); } };
+
+    private void about() {
+        if (playing == null) return;
+        bar.show(playing);
+        later.removeCallbacks(unbar);
+        later.postDelayed(unbar, 5000);
+    }
+
+    // ---- the two ways it looks
+
+    private void full(boolean yes) {
+        full = yes;
+        FrameLayout.LayoutParams where = yes ? new FrameLayout.LayoutParams(-1, -1) : new FrameLayout.LayoutParams(px(GuideView.WIDE), px(GuideView.HIGH));
+        if (!yes) { where.leftMargin = px(GuideView.LEFT); where.topMargin = px(GuideView.TOP); }
+        picture.setLayoutParams(where);
+        corners.setVisibility(yes ? View.GONE : View.VISIBLE);
+        grid.setVisibility(yes ? View.GONE : View.VISIBLE);
+        message.setTextSize(TypedValue.COMPLEX_UNIT_PX, (yes ? 40 : 26) * look.scale);
+        if (!yes) { later.removeCallbacks(unbar); bar.setVisibility(View.GONE); }
+    }
+
+    private void toGuide() {
+        full(false);
+        grid.fill(lists, group, playing);
+        grid.home(playing);
+    }
+
+    private void toFull(Channel one) {
+        play(one, 0);
+        full(true);
+        about();
+    }
+
+    // ---- the remote
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        int code = event.getKeyCode();
+        if (setup != null) {
+            if (code == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_UP && !lists.none()) { closeSetup(); return true; }
+            return super.dispatchKeyEvent(event);
+        }
+        boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER, back = code == KeyEvent.KEYCODE_BACK;
+        if (ok || back) {  // these do one thing when pressed, and another when held
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                if (event.getRepeatCount() == 0) held = false;
+                if (event.isLongPress() && !held) { held = true; if (back) settings(); else options(); }
+            } else if (event.getAction() == KeyEvent.ACTION_UP && !held && !event.isCanceled()) {
+                if (back) back(); else ok();
+            }
+            return true;
+        }
+        if (code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_SETTINGS) {
+            if (event.getAction() == KeyEvent.ACTION_UP) settings();
+            return true;
+        }
+        if (event.getAction() == KeyEvent.ACTION_DOWN && move(code)) return true;
+        return super.dispatchKeyEvent(event);
+    }
+
+    private boolean move(int code) {
+        if (panel.open()) {
+            if (panel.key(code)) return true;
+            if (code == KeyEvent.KEYCODE_DPAD_RIGHT) { panel.close(); return true; }
+            if (code == KeyEvent.KEYCODE_DPAD_LEFT) { if (!panel.ofGroups()) panel.groups(new ArrayList<>(lists.groups.keySet()), group); return true; }
+            return false;
+        }
+        if (!full) {
+            if (grid.key(code)) return true;
+            if (code != KeyEvent.KEYCODE_DPAD_LEFT) return false;
+            panel.groups(grid.groups(), grid.group());
+            return true;
+        }
+        switch (code) {
+            case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_CHANNEL_UP: step(1); return true;
+            case KeyEvent.KEYCODE_DPAD_DOWN: case KeyEvent.KEYCODE_CHANNEL_DOWN: step(-1); return true;
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+                later.removeCallbacks(unbar);
+                bar.setVisibility(View.GONE);
+                if (lists.groups.containsKey(group)) panel.channels(group, lists.groups.get(group), playing);
+                return true;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: case KeyEvent.KEYCODE_INFO: about(); return true;
+            case KeyEvent.KEYCODE_GUIDE: toGuide(); return true;
+            default: return false;
+        }
+    }
+
+    private void ok() {
+        if (panel.open()) {
+            if (panel.ofGroups()) {
+                String wanted = panel.group();
+                if (!full) { panel.close(); grid.group(wanted); return; }
+                group = wanted;
+                panel.channels(group, lists.groups.get(group), playing);
+                return;
+            }
+            Channel one = panel.channel();
+            panel.close();
+            if (one != null) { play(one, 0); about(); }
+            return;
+        }
+        if (full) { toGuide(); return; }
+        if (grid.onTabs()) { grid.key(KeyEvent.KEYCODE_DPAD_DOWN); return; }
+        Channel one = grid.channel();
+        if (one == null) return;
+        Programme what = grid.chosen();
+        long now = System.currentTimeMillis();
+        if (what != null && what.start > now) {
+            say("That starts " + (Words.day(what.start).equals(Words.day(now)) ? "at " : "on " + Words.day(what.start) + " at ") + Words.time(what.start));
+            return;
+        }
+        group = grid.group();
+        toFull(one);
+    }
+
+    private void back() {
+        if (panel.open()) { panel.close(); return; }
+        if (full) { toGuide(); return; }
+        if (!grid.atNow() || grid.onTabs()) { grid.home(grid.channel()); return; }
+        if (SystemClock.elapsedRealtime() - backAt < 3000) { finish(); return; }
+        backAt = SystemClock.elapsedRealtime();
+        say("Press Back again to leave");
+    }
+
+    private void say(String words) { Toast.makeText(this, words, Toast.LENGTH_SHORT).show(); }
+
+    // ---- menus
+
+    private void options() {
+        Channel one = panel.open() ? panel.channel() : full ? playing : grid.channel();
+        if (one == null || !full && grid.onTabs()) return;
+        boolean mine = lists.favourite(one);
+        new AlertDialog.Builder(this).setTitle(one.name).setItems(new String[] {mine ? "Remove from Favourites" : "Add to Favourites"}, (d, n) -> {
+            lists.favourite(one, !mine);
+            if (!lists.groups.containsKey(group)) group = one.group;
+            panel.close();
+            grid.fill(lists, lists.groups.containsKey(grid.group()) ? grid.group() : one.group, one);
+            say(mine ? "Removed from Favourites" : "Added to Favourites");
+        }).show();
+    }
+
+    private static String site(String link) {
+        if (link.isEmpty()) return "Not set";
+        String host = Uri.parse(link).getHost();
+        return host == null ? "Set" : host;
+    }
+
+    private void settings() {
+        String version = "";
+        try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { Log.w("LiveTV", e); }
+        new AlertDialog.Builder(this).setTitle("Live TV " + version).setItems(new String[] {"Playlist 1:   " + site(lists.link(0)), "Playlist 2:   " + site(lists.link(1)), "Refresh the channels and guide"}, (d, n) -> {
+            if (n < 2) { setup(n); return; }
+            say("Refreshing");
+            refresh(true);
+        }).show();
+    }
+
+    // ---- typing in a playlist
+
+    private void setup(int slot) {
+        panel.close();
+        full(false);
+        setup = new FrameLayout(this);
+        setup.setBackgroundColor(0xFF000000);
+        TextView title = words(60, 2), hint = words(30, 0), told = words(28, 0);
+        title.setText(lists.none() ? "Welcome to Live TV" : "Playlist " + (slot + 1));
+        hint.setText(lists.none() ? "Type in the link to your playlist, then press Start." : "Type in the link to the playlist. Leave it empty to remove it.");
+        hint.setTextColor(Look.GREY);
+        told.setTextColor(Look.GREY);
+        EditText typed = new EditText(this);
+        typed.setSingleLine();
+        typed.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        typed.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        typed.setTextSize(TypedValue.COMPLEX_UNIT_PX, 32 * look.scale);
+        typed.setTextColor(Look.WHITE);
+        typed.setPadding(px(28), 0, px(28), 0);
+        typed.setText(lists.link(slot));
+        typed.setBackground(edged(false));
+        typed.setOnFocusChangeListener((v, on) -> v.setBackground(edged(on)));
+        Button start = new Button(this);
+        start.setText(lists.none() ? "Start" : "Save");
+        start.setAllCaps(false);
+        start.setTextSize(TypedValue.COMPLEX_UNIT_PX, 32 * look.scale);
+        start.setTextColor(0xFFFFFFFF);
+        start.setTypeface(getResources().getFont(R.font.inter_semibold));
+        start.setBackgroundResource(R.drawable.box_button);
+        place(title, 360, 250, 1200, 90);
+        place(hint, 360, 350, 1200, 50);
+        place(typed, 360, 440, 1200, 90);
+        place(start, 352, 560, 260, 100);
+        place(told, 360, 690, 1200, 100);
+        page.addView(setup, new FrameLayout.LayoutParams(-1, -1));
+        typed.setOnEditorActionListener((v, what, event) -> {
+            if (event != null && event.getAction() != KeyEvent.ACTION_DOWN) return true;
+            ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(typed.getWindowToken(), 0);
+            start.requestFocus();
+            return true;
+        });
+        start.setOnClickListener(v -> save(slot, typed.getText().toString().trim(), told, start));
+        typed.requestFocus();
+    }
+
+    private GradientDrawable edged(boolean on) {
+        GradientDrawable box = new GradientDrawable();
+        box.setColor(0xFF1A1A1F);
+        box.setCornerRadius(px(12));
+        box.setStroke(px(4), on ? Look.RED : 0xFF33333B);
+        return box;
+    }
+
+    private void place(View view, int x, int y, int width, int height) {
+        FrameLayout.LayoutParams where = new FrameLayout.LayoutParams(px(width), px(height));
+        where.leftMargin = px(x);
+        where.topMargin = px(y);
+        setup.addView(view, where);
+    }
+
+    private void closeSetup() { page.removeView(setup); setup = null; }
+
+    private void save(int slot, String link, TextView told, Button start) {
+        if (link.isEmpty()) {
+            if (lists.none() || lists.link(1 - slot).isEmpty()) { told.setText("There has to be one playlist."); return; }
+            lists.link(slot, "");
+            closeSetup();
+            reread(true);
+            return;
+        }
+        told.setText("Getting your channels…");
+        start.setEnabled(false);
+        new Thread(() -> {
+            String good = "";
+            for (String each : link.contains("://") ? new String[] {link} : new String[] {"https://" + link, "http://" + link}) {
+                try { lists.fetch(slot, each); good = each; break; } catch (Exception e) { Log.w("LiveTV", "new playlist: " + e.getClass().getSimpleName()); }
+            }
+            String found = good;
+            runOnUiThread(() -> {
+                if (setup == null) return;
+                if (found.isEmpty()) { told.setText("No channels could be found with that link. Check it and try again."); start.setEnabled(true); start.requestFocus(); return; }
+                lists.link(slot, found);
+                closeSetup();
+                reread(true);
+            });
+        }).start();
+    }
+
+    // ---- keeping up to date
+
+    private void reread(boolean again) {
+        new Thread(() -> {
+            List<Channel> kept = lists.kept();
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                lists.use(kept);
+                filled();
+                guide.refresh(lists.ids(), again);
+                refreshed = SystemClock.elapsedRealtime();
+            });
+        }).start();
+    }
+
+    private void refresh(boolean again) {
+        if (fetching || lists.none()) return;
+        fetching = true;
+        refreshed = SystemClock.elapsedRealtime();
+        new Thread(() -> {
+            for (int slot = 0; slot < 2; slot++) {
+                if (lists.link(slot).isEmpty()) continue;
+                try { lists.fetch(slot, lists.link(slot)); } catch (Exception e) { Log.w("LiveTV", "playlist " + (slot + 1) + ": " + e.getClass().getSimpleName()); }
+            }
+            runOnUiThread(() -> { fetching = false; reread(again); });
+        }).start();
+    }
+
+    private final Runnable minute = new Runnable() {
+        @Override public void run() {
+            if (!full) grid.tick();
+            panel.invalidate();
+            bar.invalidate();
+            if (setup == null && SystemClock.elapsedRealtime() - refreshed > REFRESH) refresh(false);
+            later.postDelayed(this, 60000 - System.currentTimeMillis() % 60000 + 50);
+        }
+    };
+
+    @Override protected void onStart() {
+        super.onStart();
+        going = true;
+        if (playing != null) { watch.play(playing); watch.resume(); }
+        if (refreshed == 0) refreshed = SystemClock.elapsedRealtime() - REFRESH;
+        later.removeCallbacks(minute);
+        later.postDelayed(minute, 3000);  // the channel first
+    }
+
+    @Override protected void onStop() {
+        super.onStop();
+        going = false;
+        later.removeCallbacks(minute);
+        later.removeCallbacks(begin);
+        watch.stop();
+    }
+
+    /** Rounds off the picture in the guide. */
+    private final class Corners extends View {
+        private final Paint black = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        Corners(Context context) { super(context); black.setColor(0xFF000000); }
+
+        @Override protected void onDraw(Canvas on) {
+            Path path = new Path();
+            path.addRect(0, 0, getWidth(), getHeight(), Path.Direction.CW);
+            path.addRoundRect(0, 0, getWidth(), getHeight(), px(16), px(16), Path.Direction.CCW);
+            on.drawPath(path, black);
+        }
+    }
+}
