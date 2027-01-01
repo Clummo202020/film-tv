@@ -17,6 +17,7 @@ subprocess.check_call("ffmpeg -v error -y -f lavfi -i testsrc2=s=1280x720:r=2400
 SEA = "A storm closes the harbour, and the last crew home finds that somebody has been keeping their log for them. Mara goes looking for answers on the mainland, while Tom is left to explain the missing boat to people who already seem to know what happened to it."
 shows = [("11", "The Harbour Line", (20, 60, 100), (225, 140, 80), True), ("12", "Night Circuit", (30, 10, 60), (210, 60, 140), True), ("13", "Fell & Moor", (30, 60, 30), (190, 200, 140), False)]
 films = [("21", "Copper Street", 2021, (80, 40, 20), (240, 190, 110)), ("22", "Quiet Orbit", 2024, (5, 10, 30), (90, 160, 220)), ("23", "The Last Ferry", 2019, (20, 30, 60), (150, 190, 210)), ("24", "Marsh House 10", 2023, (40, 50, 40), (170, 150, 120)), ("25", "Marsh House 2", 2015, (40, 40, 60), (120, 150, 170))]
+films += [(str(40 + n), "Tide Number %d" % (n + 1), 2000 + n, (20 + 17 * n % 90, 60 - 5 * n, 30 + 23 * n % 80), (230 - 12 * n, 120 + 11 * n, 90 + 31 * n % 150)) for n in range(11)]
 os.makedirs("new", exist_ok=True); subprocess.check_call("ffmpeg -v error -y -ss 0 -t 20 -i films/film.mkv -c copy new/short.mkv".split())
 LIB = "/sdcard/Library/"
 files, details, seasons = [], {}, {}
