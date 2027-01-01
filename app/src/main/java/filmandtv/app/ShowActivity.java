@@ -2,14 +2,17 @@ package filmandtv.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.graphics.drawable.ColorDrawable;
+import android.graphics.Outline;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.TextView;
 import java.util.ArrayList;
@@ -25,6 +28,34 @@ public class ShowActivity extends Activity {
     private List<Item> all = new ArrayList<>();
     private List<Integer> seasons = new ArrayList<>();
     private int season = -1;
+    private static final int POSTERS = 6;
+    private final ImageView[] posters = new ImageView[POSTERS];
+
+    /** The posters of the seasons, when there are several, with the one showing picked out. */
+    private void posters() {
+        boolean several = seasons.size() > 1;
+        int at = seasons.indexOf(season), first = Math.max(0, Math.min(at - POSTERS / 2, seasons.size() - POSTERS));
+        for (int n = 0; n < POSTERS; n++) {
+            int which = first + n;
+            boolean there = several && which < seasons.size();
+            posters[n].setVisibility(there ? View.VISIBLE : View.GONE);
+            if (!there) continue;
+            posters[n].setBackgroundColor(which == at ? Look.RED : 0x30FFFFFF);
+            posters[n].setAlpha(which == at ? 1f : 0.45f);
+            String address = Library.get().seasonPoster(getIntent().getStringExtra("id"), seasons.get(which));
+            if (!address.isEmpty()) Look.ask(this, address).into(posters[n]); else posters[n].setImageDrawable(null);
+        }
+        move(heading, several ? 250 : 120, 0);
+        move(list, several ? 312 : 190, several ? 728 : 850);
+    }
+
+    private void move(View view, int top, int height) {
+        FrameLayout.LayoutParams spot = (FrameLayout.LayoutParams) view.getLayoutParams();
+        if (spot.topMargin == look.px(top)) return;
+        spot.topMargin = look.px(top);
+        if (height > 0) spot.height = look.px(height);
+        view.setLayoutParams(spot);
+    }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -35,6 +66,17 @@ public class ShowActivity extends Activity {
         look.place(dark, 820, 0, 1100, 1080);
         heading = look.text(30, Look.WHITE, R.font.inter_bold);
         look.place(heading, 1130, 120, 740, 44);
+        for (int n = 0; n < POSTERS; n++) {
+            posters[n] = new ImageView(this);
+            posters[n].setScaleType(ImageView.ScaleType.CENTER_CROP);
+            posters[n].setClipToOutline(true);
+            int curve = look.px(10), edge = look.px(3);
+            posters[n].setPadding(edge, edge, edge, edge);
+            posters[n].setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View view, Outline outline) { outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), curve); }
+            });
+            look.place(posters[n], 1130 + n * 126, 56, 112, 168);
+        }
         adapter = new ArrayAdapter<Item>(this, 0) {
             @Override public View getView(int n, View old, ViewGroup parent) {
                 TextView view = old != null ? (TextView) old : look.text(26, Look.WHITE, R.font.inter);
@@ -89,6 +131,7 @@ public class ShowActivity extends Activity {
         for (Item item : all) if (item.season == season) { if (item == select) at = adapter.getCount(); adapter.add(item); }
         String name = season == 0 ? "Specials" : season == Library.DATED ? "Recordings" : "Season " + season;
         heading.setText((seasons.size() > 1 ? "\u2039   " : "") + name + (seasons.size() > 1 ? "   \u203A" : ""));
+        posters();
         list.setSelection(Math.min(at, adapter.getCount() - 1));
         look.show(adapter.getItem(Math.min(at, adapter.getCount() - 1)));
     }

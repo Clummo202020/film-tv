@@ -260,6 +260,17 @@ final class Library {
 
     // ---- one thing
 
+    /** A season's poster, or the show's own. */
+    String seasonPoster(String id, int season) {
+        JSONObject info = info("tv", id);
+        JSONArray seasons = info.optJSONArray("seasons");
+        for (int n = 0; seasons != null && n < seasons.length(); n++) {
+            JSONObject one = seasons.optJSONObject(n);
+            if (one.optInt("number") == season && !one.optString("poster").isEmpty()) return picture(one.optString("poster"), "w342");
+        }
+        return picture(info.optString("poster"), "w342");
+    }
+
     /** A show's episodes in the files, or in one folder, in order. */
     List<Item> episodes(String id, String root) {
         Map<String, History.Row> seen = history.rows();

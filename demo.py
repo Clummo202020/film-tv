@@ -22,7 +22,7 @@ LIB = "/sdcard/Library/"
 files, details, seasons = [], {}, {}
 def entry(kind, name, root, title, ident, **more): files.append(dict(kind=kind, path=D + "%s-%d.mkv" % (ident, len(files)), name=name, root=root, title=title, id=ident, **more))
 for n, (i, t, a, b, logo) in enumerate(shows):
-    details["tv:" + i] = dict(kind="tv", id=int(i), title=t, year=2020 + n, genres=["Drama", "Mystery"], rating=8.1 - n / 5, plot=SEA, **art(n, t, a, b, logo))
+    details["tv:" + i] = dict(kind="tv", id=int(i), title=t, year=2020 + n, seasons=[dict(number=s, name="Season %d" % s, date="2024-01-01", poster=D + "p%d.jpg" % (s + 2)) for s in (1, 2)], genres=["Drama", "Mystery"], rating=8.1 - n / 5, plot=SEA, **art(n, t, a, b, logo))
     for s in (1, 2):
         seasons["%s:%d" % (i, s)] = [dict(number=e, title=("The one where it starts", "Low water", "Nobody asked", "What Tom saw")[e - 1], plot=SEA, date="2024-03-1%d" % e, minutes=45 + e, rating=7.5 + e / 10) for e in range(1, 5)]
         for e in range(1, 5): entry("tv", "x", "/again/tv/" if i == "13" else "/old/tv/", t, i, season=s, episodes=[e])

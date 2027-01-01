@@ -128,7 +128,7 @@ final class Tmdb {
         for (int n = 0; n < list(raw, "seasons").length(); n++) {
             JSONObject s = list(raw, "seasons").optJSONObject(n);
             seasons.put(new JSONObject().put("number", s.optInt("season_number")).put("name", text(s, "name").isEmpty() ? "Season " + s.optInt("season_number") : text(s, "name"))
-                    .put("date", text(s, "air_date")).put("count", s.optInt("episode_count")));
+                    .put("date", text(s, "air_date")).put("poster", text(s, "poster_path")).put("count", s.optInt("episode_count")));
         }
         String title = text(raw, "title", "name");
         return new JSONObject().put("kind", kind).put("id", raw.getLong("id")).put("title", title.isEmpty() ? "Untitled" : title)
