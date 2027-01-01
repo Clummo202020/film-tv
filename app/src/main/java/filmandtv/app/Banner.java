@@ -34,8 +34,9 @@ import java.util.Map;
  * Sizes are those of a 1920 x 1080 screen.
  */
 final class Banner extends FrameLayout {
-    static final int HIGH = 760;  // from the top of one to the top of the next
-    private static final int TALL = 720, WIDE = 1280, STEP = 352, LEFT = 50, STRIP = 536;
+    static final int HIGH = 870;  // from the top of one to the top of the next
+    private static final int TALL = 840, WIDE = 1494, LEFT = 50, STRIP = 606;
+    static final int TILE = 384, LOW = 216, STEP = 412;  // the small pictures, and from one to the next
     private final Activity activity;
     private final float scale;
     private final Art art;
@@ -63,44 +64,44 @@ final class Banner extends FrameLayout {
         addView(words, new LayoutParams(px(1920), px(TALL)));
         logo = new ImageView(activity);
         logo.setScaleType(ImageView.ScaleType.MATRIX);
-        place(words, logo, LEFT, 44, 560, 150);
+        place(words, logo, LEFT, 56, 620, 170);
         title = text(54, Look.WHITE, R.font.inter_bold);
         title.setGravity(Gravity.BOTTOM);
         title.setMaxLines(2);
         title.setEllipsize(TextUtils.TruncateAt.END);
-        place(words, title, LEFT, 44, 900, 150);
+        place(words, title, LEFT, 56, 900, 170);
         heading = text(30, Look.WHITE, R.font.inter_semibold);
         heading.setSingleLine();
         heading.setEllipsize(TextUtils.TruncateAt.END);
-        place(words, heading, LEFT, 212, 900, 44);
+        place(words, heading, LEFT, 246, 1000, 44);
         details = text(25, Look.GREY, R.font.inter);
         details.setSingleLine();
         details.setEllipsize(TextUtils.TruncateAt.END);
-        place(words, details, LEFT, 258, 1060, 38);
+        place(words, details, LEFT, 293, 1060, 38);
         plot = text(26, Look.WHITE, R.font.inter);
-        plot.setMaxLines(4);
+        plot.setMaxLines(5);
         plot.setEllipsize(TextUtils.TruncateAt.END);
         plot.setLineSpacing(0, 1.08f);
-        place(words, plot, LEFT, 308, 820, 150);
+        place(words, plot, LEFT, 344, 860, 188);
 
         resting = new FrameLayout(activity);
         addView(resting, new LayoutParams(px(1920), px(TALL)));
         restingLogo = new ImageView(activity);
         restingLogo.setScaleType(ImageView.ScaleType.MATRIX);
-        place(resting, restingLogo, LEFT, 50, 560, 150);
-        restingTitle = text(54, Look.WHITE, R.font.inter_bold);
+        place(resting, restingLogo, LEFT, 24, 560, 108);
+        restingTitle = text(48, Look.WHITE, R.font.inter_bold);
         restingTitle.setGravity(Gravity.BOTTOM);
-        restingTitle.setMaxLines(2);
+        restingTitle.setMaxLines(1);
         restingTitle.setEllipsize(TextUtils.TruncateAt.END);
-        place(resting, restingTitle, LEFT, 50, 900, 150);
+        place(resting, restingTitle, LEFT, 24, 1000, 108);
         stars = new Stars();
-        place(resting, stars, LEFT, 222, 260, 44);
+        place(resting, stars, LEFT, 148, 260, 44);
 
         name = text(30, Look.RED, R.font.inter_bold);
-        place(this, name, LEFT, 478, 1200, 42);
+        place(this, name, LEFT, 548, 1200, 42);
         strip = new FrameLayout(activity);
         strip.setClipChildren(false);
-        place(this, strip, LEFT, STRIP, 1870, 200);
+        place(this, strip, LEFT, STRIP, 1870, 230);
     }
 
     private int px(float size) { return Math.round(size * scale); }
@@ -171,7 +172,7 @@ final class Banner extends FrameLayout {
         int size = row.items.size(), was = first;
         if (at > first + 3) first = at - 3;
         if (at < first + 1) first = Math.max(0, at - 1);
-        first = Math.max(0, Math.min(first, size - 5));
+        first = Math.max(0, Math.min(first, size - 4));
         for (Iterator<Map.Entry<Integer, Tile>> all = tiles.entrySet().iterator(); all.hasNext(); ) {
             Map.Entry<Integer, Tile> tile = all.next();
             if (tile.getKey() >= first - 2 && tile.getKey() <= first + 7) continue;
@@ -183,7 +184,7 @@ final class Banner extends FrameLayout {
             Tile tile = tiles.get(n);
             if (tile == null) {
                 tile = new Tile(row.items.get(n));
-                LayoutParams spot = new LayoutParams(px(324), px(184));
+                LayoutParams spot = new LayoutParams(px(TILE), px(LOW));
                 spot.leftMargin = px(n * STEP);
                 strip.addView(tile, spot);
                 tiles.put(n, tile);
@@ -215,28 +216,28 @@ final class Banner extends FrameLayout {
             shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[] {0xD0000000, 0x50000000, 0x00000000}));
             addView(shade, new LayoutParams(-1, -1));
             mark.setScaleType(ImageView.ScaleType.FIT_START);
-            words = text(23, Look.WHITE, R.font.inter_semibold);
+            words = text(25, Look.WHITE, R.font.inter_semibold);
             words.setText(item.caption.isEmpty() ? item.title : item.caption);
             words.setGravity(Gravity.BOTTOM);
             words.setMaxLines(2);
             words.setEllipsize(TextUtils.TruncateAt.END);
-            place(this, words, 16, 90, 292, 80);
-            place(this, mark, 16, 96, 190, 72);
+            place(this, words, 18, 114, TILE - 36, 86);
+            place(this, mark, 18, 120, 224, 80);
             if (item.percent > 0) {
                 View all = new View(activity), done = new View(activity);
                 all.setBackgroundColor(0x60FFFFFF);
                 done.setBackgroundColor(Look.RED);
-                place(this, all, 0, 178, 324, 6);
-                place(this, done, 0, 178, Math.max(4, 324 * item.percent / 100), 6);
+                place(this, all, 0, LOW - 6, TILE, 6);
+                place(this, done, 0, LOW - 6, Math.max(4, TILE * item.percent / 100), 6);
             }
-            Look.ask(activity, item.tile.isEmpty() ? item.fanart.replace("/w1280/", "/w780/") : item.tile).override(px(324), px(184)).into(picture);
+            Look.ask(activity, item.tile.isEmpty() ? item.fanart.replace("/w1280/", "/w780/") : item.tile).override(px(TILE), px(LOW)).into(picture);
             if (!item.logo.isEmpty() && item.tile.isEmpty()) {
                 words.setVisibility(INVISIBLE);
                 Glide.with(activity).load(item.logo).into(new com.bumptech.glide.request.target.DrawableImageViewTarget(mark) {
                     @Override public void onResourceReady(Drawable logo, Transition<? super Drawable> how) {
                         super.onResourceReady(logo, how);
                         mark.setScaleType(ImageView.ScaleType.MATRIX);
-                        mark.setImageMatrix(fit(logo, 190, 72, 64));
+                        mark.setImageMatrix(fit(logo, 224, 80, 72));
                     }
                     @Override public void onLoadFailed(Drawable none) { super.onLoadFailed(none); words.setVisibility(VISIBLE); }
                 });
@@ -271,10 +272,13 @@ final class Banner extends FrameLayout {
         logo.setImageDrawable(null);
         restingLogo.setImageDrawable(null);
         if (item.logo.isEmpty()) return;
-        Glide.with(activity).load(item.logo).into(new CustomTarget<Drawable>(px(560), px(150)) {
+        Glide.with(activity).load(item.logo).into(new CustomTarget<Drawable>(px(620), px(170)) {
             @Override public void onResourceReady(Drawable picture, Transition<? super Drawable> how) {
                 if (shown != item) return;
-                for (ImageView view : new ImageView[] {logo, restingLogo}) { view.setImageMatrix(fit(picture, 560, 150, 150)); view.setImageDrawable(picture); }
+                logo.setImageMatrix(fit(picture, 620, 170, 170));
+                restingLogo.setImageMatrix(fit(picture, 560, 108, 108));
+                logo.setImageDrawable(picture);
+                restingLogo.setImageDrawable(picture);
             }
             @Override public void onLoadFailed(Drawable none) { if (shown == item) { title.setVisibility(VISIBLE); restingTitle.setVisibility(VISIBLE); } }
             @Override public void onLoadCleared(Drawable none) { if (shown == item) { logo.setImageDrawable(null); restingLogo.setImageDrawable(null); } }
@@ -309,7 +313,7 @@ final class Banner extends FrameLayout {
         Art() {
             super(activity);
             side.setShader(new LinearGradient(0, 0, px(1500), 0, new int[] {0xFF000000, 0xF2000000, 0xB0000000, 0x30000000, 0x00000000}, new float[] {0, 0.3f, 0.55f, 0.82f, 1}, Shader.TileMode.CLAMP));
-            foot.setShader(new LinearGradient(0, px(330), 0, px(TALL), new int[] {0x00000000, 0xC0000000, 0xFF000000}, new float[] {0, 0.6f, 1}, Shader.TileMode.CLAMP));
+            foot.setShader(new LinearGradient(0, px(400), 0, px(TALL), new int[] {0x00000000, 0xC0000000, 0xFF000000}, new float[] {0, 0.6f, 1}, Shader.TileMode.CLAMP));
         }
 
         boolean ready() { return now != null; }

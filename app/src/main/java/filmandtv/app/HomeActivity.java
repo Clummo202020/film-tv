@@ -28,7 +28,7 @@ import org.json.JSONObject;
 
 /** The home screen: what to watch next as a full screen picture, and a banner for each of the other rows. */
 public class HomeActivity extends Activity {
-    private static final int PEEK = 6;
+    private static final int PEEK = 5;
     private static final long EVERY = 600_000, SOON = 150_000;
     private Look look;
     private List<Library.Row> rows = new ArrayList<>();
@@ -61,7 +61,7 @@ public class HomeActivity extends Activity {
             posters[n].setOutlineProvider(new ViewOutlineProvider() {
                 @Override public void getOutline(View view, Outline outline) { outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), curve); }
             });
-            look.place(posters[n], 50 + n * 352, 1024, 324, 184);
+            look.place(posters[n], 50 + n * Banner.STEP, 1024, Banner.TILE, Banner.LOW);
         }
         stage = new android.widget.FrameLayout(this);
         stage.setBackgroundColor(android.graphics.Color.BLACK);

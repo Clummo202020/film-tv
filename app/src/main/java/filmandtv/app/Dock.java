@@ -15,7 +15,7 @@ import java.util.List;
 
 /** The last row: a slim strip of plain tiles under the last banner, each with an icon and a name. */
 final class Dock extends FrameLayout {
-    private static final int WIDE = 430, TALL = 116, STEP = 463, LEFT = 50, TOP = 128;
+    private static final int WIDE = 430, TALL = 116, STEP = 463, LEFT = 50, TOP = 66;
     private final Activity activity;
     private final float scale;
     private final TextView name;
@@ -29,7 +29,7 @@ final class Dock extends FrameLayout {
         name = text(30, R.font.inter_bold);
         LayoutParams spot = new LayoutParams(-2, px(42));
         spot.leftMargin = px(LEFT);
-        spot.topMargin = px(66);
+        spot.topMargin = px(12);
         addView(name, spot);
         tiles = new FrameLayout(activity);
         addView(tiles, new LayoutParams(-1, -1));
