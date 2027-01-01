@@ -24,6 +24,7 @@ m() { hold DPAD_CENTER 2; for n in 1 2 3 4 5 6 7 8 9 10; do key DPAD_DOWN 0; don
 key BACK 1; m 3; shot 22; key DPAD_CENTER 2; shot 23; key DPAD_CENTER 5; shot 24; key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_CENTER 5; shot 25
 m 3; key DPAD_CENTER 2; key DPAD_DOWN 1; key DPAD_CENTER 5; shot 26; for n in 1 2 3; do key DPAD_DOWN 1; done; key DPAD_CENTER 5; shot 27; key DPAD_RIGHT 2; key DPAD_LEFT 2; shot 28
 m 3; key DPAD_CENTER 2; key DPAD_DOWN 1; key DPAD_CENTER 5; key DPAD_CENTER 6; shot 29
+m 3; key DPAD_CENTER 2; key DPAD_CENTER 5; key DPAD_CENTER 6; shot 30
 } 2>&1 | tee shots/steps.txt
 timeout 30 adb logcat -d -s FilmTV AndroidRuntime > shots/log.txt
 kill %1
