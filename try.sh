@@ -16,6 +16,12 @@ a shell "mkdir -p '$L/New TV/Harbour News'"; add "$L/New TV/Harbour News/Harbour
 for n in 1 2 3; do timeout 90 adb install --no-streaming -r -g filmandtv.apk && break; echo "install again"; sleep 10; done
 a logcat -c
 a shell am start -n filmandtv.app/.HomeActivity; sleep 9; shot 01
+again() { a shell am force-stop filmandtv.app; a shell am start -n filmandtv.app/.HomeActivity; sleep 7; }
+a shell "cp /sdcard/Movies/film.mkv /sdcard/Movies/12-8.mkv; cp /sdcard/Movies/film.mkv /sdcard/Movies/24-27.mkv"
+# an OpenSubtitles account, subtitles found by themselves, and some chosen from a list
+again; key DPAD_UP 2; key DPAD_LEFT 2; key DPAD_CENTER 2; for n in 1 2 3 4 5 6 7 8 9 10 11 12; do key DPAD_DOWN 0; done; key DPAD_UP 1; key DPAD_UP 1; shot 90; key DPAD_CENTER 3; shot 91; key TAB 1; a shell input text secret1; sleep 1; shot 92; key ENTER 4; shot 93
+again; key DPAD_UP 2; key DPAD_UP 2; key DPAD_UP 2; key DPAD_UP 2; key DPAD_RIGHT 2; key DPAD_CENTER 16; shot 94; hold DPAD_CENTER 2; key DPAD_DOWN 1; key DPAD_DOWN 1; shot 95; key DPAD_CENTER 4; shot 96; key DPAD_CENTER 5; shot 97; key BACK 3; a shell "ls /sdcard/Movies | grep srt"
+if [ ! -f quick ]; then
 # a film and an episode arrive, one goes, and one is still arriving
 add "$L/New Movies/Silver.Lake.2022.1080p.WEB-DL.mkv"; add "$L/New TV/The Harbour Line S03E01 720p.mkv"; a shell "rm '$L/New Movies/Copper.Street.2021.mkv'"; a push new/short.mkv "$L/New Movies/Too.Soon.2020.mkv"; a shell "touch '$L/New Movies/Too.Soon.2020.mkv'"
 hold DPAD_CENTER 2; shot 02
@@ -24,7 +30,6 @@ key DPAD_DOWN 2; key DPAD_RIGHT 2; shot 05
 hold DPAD_CENTER 2; key DPAD_DOWN 1; shot 06; key DPAD_CENTER 2; shot 07; key ENTER 3; shot 08
 key DPAD_DOWN 1; key DPAD_CENTER 4; shot 09
 key DPAD_DOWN 1; key DPAD_CENTER 4; shot 19
-again() { a shell am force-stop filmandtv.app; a shell am start -n filmandtv.app/.HomeActivity; sleep 7; }
 again; key DPAD_DOWN 2; key DPAD_DOWN 3; shot 18; key DPAD_CENTER 3; shot 17; key DPAD_RIGHT 3; shot 16
 key DPAD_LEFT 2; hold DPAD_CENTER 2; key DPAD_DOWN 1; shot 30; key DPAD_CENTER 5; shot 31
 key DPAD_RIGHT 3; shot 32; key DPAD_CENTER 2; shot 33; key DPAD_CENTER 1; key DPAD_DOWN 1; key DPAD_CENTER 2; shot 34; key BACK 1
@@ -34,11 +39,7 @@ again; sleep 14; key DPAD_UP 2; key DPAD_UP 3; shot 50; key DPAD_RIGHT 2; shot 5
 key DPAD_UP 3; shot 57; key DPAD_RIGHT 3; shot 58; hold DPAD_CENTER 2; shot 59; key DPAD_CENTER 6; shot 60; key DPAD_DOWN 1; key DPAD_CENTER 3; shot 61; hold DPAD_CENTER 2; key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_CENTER 3; shot 62; key DPAD_DOWN 2; key DPAD_DOWN 2; key DPAD_LEFT 2; shot 63; key DPAD_CENTER 2; shot 64; key BACK 1
 again; shot 38; key DPAD_RIGHT 2; shot 39; key DPAD_UP 2; key DPAD_LEFT 2; key DPAD_CENTER 2; shot 40; key BACK 1
 # the intro is offered, and skipped; then a film that has a scene after its credits
-a shell "cp /sdcard/Movies/film.mkv /sdcard/Movies/12-8.mkv; cp /sdcard/Movies/film.mkv /sdcard/Movies/24-27.mkv"
 again; key DPAD_CENTER 2; key DPAD_DOWN 1; key DPAD_CENTER 14; shot 70; key DPAD_CENTER 3; key DPAD_CENTER 1; shot 71; key BACK 3
-# an OpenSubtitles account, subtitles found by themselves, and some chosen from a list
-again; key DPAD_UP 2; key DPAD_LEFT 2; key DPAD_CENTER 2; for n in 1 2 3 4 5 6 7 8; do key DPAD_DOWN 1; done; shot 90; key DPAD_CENTER 3; shot 91; key TAB 1; a shell input text secret1; sleep 1; key BACK 2; shot 92; key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_CENTER 3; shot 93
-again; key DPAD_UP 2; key DPAD_UP 2; key DPAD_UP 2; key DPAD_UP 2; key DPAD_RIGHT 2; key DPAD_CENTER 16; shot 94; hold DPAD_CENTER 2; key DPAD_DOWN 1; key DPAD_DOWN 1; shot 95; key DPAD_CENTER 4; shot 96; key DPAD_CENTER 5; shot 97; key BACK 3; a shell "ls /sdcard/Movies | grep srt"
 again; key DPAD_UP 2; key DPAD_UP 2; key DPAD_UP 2; key DPAD_UP 2; key DPAD_RIGHT 2; key DPAD_CENTER 10; key DPAD_UP 3; key DPAD_UP 4; shot 72; key DPAD_CENTER 2; shot 73; key DPAD_CENTER 2; shot 74; key DPAD_RIGHT 1; shot 75; key DPAD_LEFT 1; key DPAD_CENTER 2; shot 76; key DPAD_CENTER 1; key BACK 2; shot 77; key DPAD_RIGHT 2; shot 78; sleep 4; key DPAD_CENTER 1; key DPAD_RIGHT 1; key DPAD_RIGHT 1; key DPAD_CENTER 3; shot 79
 # a recording is watched to the end and deleted, and then a film
 again; key DPAD_LEFT 3; shot 80; key DPAD_CENTER 38; shot 81; key DPAD_RIGHT 1; key DPAD_CENTER 3; shot 82; a shell "ls -R '$L/New TV'"
@@ -47,6 +48,7 @@ hold DPAD_CENTER 2; for n in 1 2 3 4 5 6; do key DPAD_DOWN 1; done; key DPAD_CEN
 # the drive goes away: nothing may be lost
 a shell "mv $L /sdcard/Gone"; key HOME 2; a shell am force-stop filmandtv.app; a shell am start -n filmandtv.app/.HomeActivity; sleep 9; shot 10
 a shell "mv /sdcard/Gone $L"; key BACK 1
+fi
 } 2>&1 | tee shots/steps.txt
 timeout 30 adb logcat -d -s FilmTV AndroidRuntime > shots/log.txt
 kill %1

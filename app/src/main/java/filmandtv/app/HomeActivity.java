@@ -331,7 +331,7 @@ public class HomeActivity extends Activity {
             else typed[n].setText(held.getString(names[n], ""));
             all.addView(Look.field(this, typed[n]));
         }
-        new AlertDialog.Builder(this).setTitle("OpenSubtitles account").setView(all).setPositiveButton("Save", (d, w) -> {
+        AlertDialog box = new AlertDialog.Builder(this).setTitle("OpenSubtitles account").setView(all).setPositiveButton("Save", (d, w) -> {
             SharedPreferences.Editor edit = held.edit().remove("os_until").remove("os_looked");
             for (int n = 0; n < 3; n++) { String text = n == 1 ? typed[n].getText().toString() : typed[n].getText().toString().trim(); if (n != 1 || !text.isEmpty()) edit.putString(names[n], text); }
             edit.apply();
@@ -344,7 +344,16 @@ public class HomeActivity extends Activity {
                 String tell = said;
                 runOnUiThread(() -> { if (!isDestroyed()) say(tell); });
             }).start();
-        }).show();
+        }).create();
+        for (int n = 1; n < 3; n++) {  // Done on the keyboard saves it, if there is nothing left to type
+            typed[n].setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+            typed[n].setOnEditorActionListener((view, action, event) -> {
+                if (typed[0].length() == 0 || typed[2].length() == 0) { typed[typed[0].length() == 0 ? 0 : 2].requestFocus(); return true; }
+                box.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                return true;
+            });
+        }
+        box.show();
     }
 
     private void settings() {
