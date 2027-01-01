@@ -15,10 +15,9 @@ import java.util.List;
 
 /** The last row: a slim strip of plain tiles under the last banner, each with an icon and a name. */
 final class Dock extends FrameLayout {
-    private static final int WIDE = 430, TALL = 116, STEP = 463, LEFT = 50, TOP = 66;
+    private static final int WIDE = 430, TALL = 116, STEP = 463, LEFT = 50, TOP = 48;
     private final Activity activity;
     private final float scale;
-    private final TextView name;
     private final FrameLayout tiles;
     private Library.Row row;
 
@@ -26,11 +25,6 @@ final class Dock extends FrameLayout {
         super(activity);
         this.activity = activity;
         scale = activity.getResources().getDisplayMetrics().widthPixels / 1920f;
-        name = text(34, R.font.inter_bold);
-        LayoutParams spot = new LayoutParams(-2, px(42));
-        spot.leftMargin = px(LEFT);
-        spot.topMargin = px(12);
-        addView(name, spot);
         tiles = new FrameLayout(activity);
         addView(tiles, new LayoutParams(-1, -1));
     }
@@ -47,8 +41,6 @@ final class Dock extends FrameLayout {
 
     /** At is the tile in use, or -1 while the row above is. */
     void show(Library.Row now, int at) {
-        name.setText(now.name);
-        name.setTextColor(at < 0 ? Look.GREY : Look.WHITE);
         if (row != now) {
             row = now;
             tiles.removeAllViews();
