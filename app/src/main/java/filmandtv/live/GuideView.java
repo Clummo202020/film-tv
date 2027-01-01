@@ -206,7 +206,7 @@ final class GuideView extends View {
 
     private void grid(Canvas on) {
         long now = System.currentTimeMillis();
-        float after = Look.write(on, Words.time(now), 76, 441, 380, clock);
+        float after = Look.write(on, Words.time(now), 72, 441, 380, clock);
         Look.write(on, group(), after + 18, 441, GRID - 20 - after - 18, hour);
         for (long time = from; time < from + SPAN; time += HALF) {
             String words = Words.time(time);
@@ -225,9 +225,9 @@ final class GuideView extends View {
 
     private void one(Canvas on, Channel one, int n, float y, long now) {
         float middle = y + TALL / 2f;
-        if (one.key.equals(playing)) look.play(on, 40, middle, 26);
-        boolean logo = look.logo(on, one.logo, 76, y + 7, 124, TALL - 14, this::invalidate);
-        float wide = logo ? 240 : 380, start = logo ? 216 : 76;
+        if (one.key.equals(playing)) look.play(on, GRID - 36, middle, 26);
+        boolean logo = look.logo(on, one.logo, 72, y + 7, 124, TALL - 14, this::invalidate);
+        float wide = logo ? 214 : 354, start = logo ? 212 : 72;
         StaticLayout words = Look.lines(one.name, channel, (int) wide, 2);
         on.save();
         on.translate(start, middle - words.getHeight() / 2f);
