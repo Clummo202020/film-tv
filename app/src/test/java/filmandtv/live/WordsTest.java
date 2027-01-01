@@ -112,4 +112,18 @@ public class WordsTest {
                 {"Sky Sports Main Event", "Sky Sports Main Event"}, {"Channel 4 | HD", "Channel 4 | HD"}, {"Setanta | Event 4", "Setanta | Event 4"}, {"BBC One: London", "BBC One: London"}};
         for (String[] one : each) assertEquals(one[1], Names.event(one[0]));
     }
+
+    private static boolean same(String a, String b) { return Same.event(a, Same.sides(a), b); }
+
+    @Test public void sameEvent() {
+        assertTrue(same("Friday Night Football: Leeds United v Everton", "Leeds Utd v Everton"));
+        assertTrue(same("Premier League: Leeds vs Everton", "Football. Everton v Leeds United FC"));
+        assertTrue(same("Man Utd v Spurs", "Premier League: Manchester United vs Tottenham Hotspur"));
+        assertTrue(same("World Darts Championship", "World Darts Championship"));
+        assertTrue(same("Rugby Union. Gloucester v Bristol", "Gloucester Rugby vs Bristol (Gallagher PREM)"));
+        assertFalse(same("Manchester City v Everton", "Manchester United v Everton"));
+        assertFalse(same("Arsenal v Chelsea", "Arsenal Women v Chelsea Women"));
+        assertFalse(same("Leeds United v Everton", "World Darts Championship"));
+        assertFalse(same("Stateside: Tampa", "World Darts Championship"));
+    }
 }

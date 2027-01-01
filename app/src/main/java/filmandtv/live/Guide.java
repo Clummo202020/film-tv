@@ -88,6 +88,19 @@ final class Guide extends SQLiteOpenHelper {
         return null;
     }
 
+    /** Which guide ids have this live event on now. Answers on the main thread. */
+    void same(String title, java.util.function.Consumer<Set<String>> answer) {
+        reading.execute(() -> {
+            Set<String> ids = new HashSet<>();
+            String[][] sides = Same.sides(title);
+            String now = String.valueOf(System.currentTimeMillis());
+            try (Cursor rows = getReadableDatabase().rawQuery("select id, title from p where start <= ? and stop > ? and live = 1", new String[] {now, now})) {
+                while (rows.moveToNext()) if (Same.event(title, sides, rows.getString(1))) ids.add(rows.getString(0));
+            } catch (RuntimeException e) { Log.w("LiveTV", "also on", e); }
+            main.post(() -> answer.accept(ids));
+        });
+    }
+
     private List<Programme> read(String id) {
         List<Programme> all = new ArrayList<>();
         try (Cursor rows = getReadableDatabase().rawQuery("select file, start, stop, live, title, sub, words from p where id = ? and stop > ? order by start, file", new String[] {id, String.valueOf(System.currentTimeMillis() - 2 * HOUR)})) {

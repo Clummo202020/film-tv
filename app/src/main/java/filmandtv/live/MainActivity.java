@@ -80,6 +80,7 @@ public class MainActivity extends Activity {
         watch = new Watch(this, player, new Watch.Told() {
             @Override public void trouble(String words) { MainActivity.this.trouble(words); }
             @Override public void rate(float rate) { matched(); }
+            @Override public void failed() { if (full && playing != null) { Channel one = playing; also(one, others -> { if (full && playing == one && !others.isEmpty()) elsewhere(one, others); }); } }
         });
         details = words(22, 0);
         details.setBackgroundColor(0xC0000000);
@@ -316,9 +317,40 @@ public class MainActivity extends Activity {
 
     // ---- menus
 
+    /** The other channels in the playlists that have the same live event on. */
+    private void also(Channel one, java.util.function.Consumer<List<Channel>> answer) {
+        Programme what = guide.now(one.id);
+        if (what == null || !what.live) { answer.accept(new ArrayList<>()); return; }
+        guide.same(what.title, ids -> {
+            List<Channel> found = new ArrayList<>();
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            String mine = Playlist.plain(one.name);
+            for (Channel each : lists.all) {
+                String name = Playlist.plain(each.name);
+                if (ids.contains(each.id) && !(each.id.equals(one.id) && name.equals(mine)) && seen.add(each.id + name)) found.add(each);
+            }
+            answer.accept(found);
+        });
+    }
+
+    private void elsewhere(Channel one, List<Channel> others) {
+        Programme what = guide.now(one.id);
+        String[] names = new String[others.size()];
+        for (int n = 0; n < names.length; n++) names[n] = others.get(n).name;
+        new AlertDialog.Builder(this).setTitle(what == null ? "Also showing on" : Words.split(what.title)[0] + " is also on").setItems(names, (d, n) -> {
+            Channel chosen = others.get(n);
+            group = chosen.group;
+            toFull(chosen);
+        }).show();
+    }
+
     private void options() {
         Channel one = panel.open() ? panel.channel() : full ? playing : grid.channel();
-        if (one == null) return;
+        if (one != null) also(one, others -> options(one, others));
+    }
+
+    private void options(Channel one, List<Channel> others) {
+        if (isFinishing() || isDestroyed()) return;
         boolean mine = lists.favourite(one);
         boolean on = playing != null && one.key.equals(playing.key);
         List<String> names = new ArrayList<>(), sounds = on ? watch.sounds() : new ArrayList<>();
@@ -328,6 +360,7 @@ public class MainActivity extends Activity {
             does.add(() -> sounds(one));
         }
         if (on && watch.others()) { names.add("Try another stream"); does.add(watch::other); }
+        if (!others.isEmpty()) { names.add("Also showing on…"); does.add(() -> elsewhere(one, others)); }
         names.add(mine ? "Remove from Favourites" : "Add to Favourites");
         does.add(() -> {
             lists.favourite(one, !mine);

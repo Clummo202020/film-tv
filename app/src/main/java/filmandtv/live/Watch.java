@@ -42,7 +42,7 @@ import java.util.Set;
 /** Plays one channel at a time, and keeps trying when it stops: nobody should have to do anything about it. */
 @OptIn(markerClass = UnstableApi.class)
 final class Watch implements AnalyticsListener {
-    interface Told { void trouble(String words); void rate(float rate); }
+    interface Told { void trouble(String words); void rate(float rate); void failed(); }
 
     private static final int STALLED = 10000, STUCK = 4000, START = 12000;  // without anything coming, and with plenty here but not playing
     private static final String BROKEN = "This channel isn't working right now.\nTry another one.";
@@ -56,6 +56,7 @@ final class Watch implements AnalyticsListener {
     private List<Channel> copies = new ArrayList<>();  // the streams of this channel
     private int at, tries, moved;  // which of them, how often it has failed, and how many have been given up on
     private final ArrayDeque<long[]> stops = new ArrayDeque<>();  // when it has had to wait, in the last minute
+    private boolean given;  // it has been said that none of them work
     private long stoppedAt;
     private boolean shown;  // there has been a picture from this stream
     private long waiting, began, furthest;  // since when nothing has come, since when it has waited, and how far has come
@@ -71,6 +72,7 @@ final class Watch implements AnalyticsListener {
         Set<String> poor = poor();  // those found to be below 1080 come last
         if (copies.size() > 2) copies.subList(1, copies.size()).sort(java.util.Comparator.comparing(each -> poor.contains(each.key)));
         at = moved = 0;
+        given = false;
         stops.clear();
         countedAt = 0;
         rate = 0;
@@ -143,6 +145,7 @@ final class Watch implements AnalyticsListener {
         told.trouble(all ? BROKEN : plain(why));
         view.setKeepContentOnPlayerReset(false);
         later.postDelayed(this::begin, all ? 6000 : 100);
+        if (all && !given) { given = true; told.failed(); }
     }
 
     private void begin() {
@@ -230,7 +233,7 @@ final class Watch implements AnalyticsListener {
         if (++tries > 3 && others()) { next(why); return; }
         Log.i("LiveTV", "trying again (" + tries + "): " + why);
         later.removeCallbacksAndMessages(null);
-        if (tries > 3) told.trouble(BROKEN);
+        if (tries > 3) { told.trouble(BROKEN); if (!given) { given = true; told.failed(); } }
         view.setKeepContentOnPlayerReset(true);
         later.postDelayed(this::begin, tries < 2 ? 500 : tries < 4 ? 2000 : 8000);
     }
