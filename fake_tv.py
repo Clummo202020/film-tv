@@ -4,7 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from PIL import Image, ImageDraw
 H = "http://10.0.2.2:8000"
 G = [("Sky Sports UK", [("Sky Sports Main Event", "UK.SkySportsMainEvent", "ts"), ("Sky Sports Premier League", "UK.SkySportsPremierLeague", "ts2"), ("Sky Sports Football", "UK.SkySportsFootball", "hls"), ("Sky Sports F1", "UK.SkySportsF1", "ts"), ("Sky Sports Cricket", "UK.SkySportsCricket", "ts"), ("Sky Sports Golf", "UK.SkySportsGolf", "ts"), ("Sky Sports Mix", "UK.SkySportsMix", "ts"), ("Sky Sports News", "UK.SkySportsNews", "ts")]),
-     ("TNT Sports", [("TNT Sports %d" % n, "UK.TNTSports%d" % n, "broken" if n == 2 else "ts") for n in range(1, 6)] + [("TNT Sports 1 HD", "UK.TNTSports1", "cut"), ("TNT Sports 1 FHD", "UK.TNTSports1", "broken"), ("TNT Sports 1 4K", "UK.TNTSports1", "ts2")]),
+     ("TNT Sports", [("TNT Sports %d" % n, "UK.TNTSports%d" % n, "broken" if n == 2 else "ts") for n in range(1, 6)] + [("TNT Sports 1 HD", "UK.TNTSports1", "cut"), ("TNT Sports 1 UHD", "UK.TNTSports1", "pause"), ("TNT Sports 1 FHD", "UK.TNTSports1", "broken"), ("TNT Sports 1 4K", "UK.TNTSports1", "ts2")]),
      ("UK Freeview", [("BBC One", "UK.BBCOne", "ts"), ("BBC Two", "UK.BBCTwo", "ts"), ("ITV1", "UK.ITV1", "ts"), ("No guide", "", "ts")])]
 KIND = {}
 def playlist():
@@ -39,13 +39,14 @@ class Do(BaseHTTPRequestHandler):
             im = Image.new("RGBA", (200, 110)); d = ImageDraw.Draw(im); n = int(p[6:-4]); d.rounded_rectangle([5, 5, 195, 105], 20, fill=(n * 37 % 200 + 40, n * 71 % 200 + 20, n * 113 % 200 + 40, 255)); b = io.BytesIO(); im.save(b, "PNG"); self.give(b.getvalue(), "image/png")
         elif p.startswith("/hls/") and p.endswith(".m3u8"): self.give(open("hls/live.m3u8", "rb").read(), "application/vnd.apple.mpegurl")
         elif p.startswith("/hls/live") or p.endswith(".ts"): self.give(open("hls/" + p.split("/")[-1], "rb").read(), "video/mp2t")
-        elif p.startswith("/ts") or p.startswith("/cut"):
+        elif p.startswith("/ts") or p.startswith("/cut") or p.startswith("/pause"):
             self.send_response(200); self.send_header("Content-Type", "video/mp2t"); self.end_headers()
             job = subprocess.Popen(["ffmpeg", "-v", "error", "-re", "-stream_loop", "-1", "-i", "two.ts" if p.startswith("/ts2") else "one.ts", "-map", "0", "-c", "copy", "-f", "mpegts", "-"], stdout=subprocess.PIPE)
             try:
                 sent = 0
                 while True:
                     if p.startswith("/cut") and sent > 8000000: time.sleep(40); break
+                    if p.startswith("/pause") and sent // 9000000 != (sent - 18800) // 9000000 and sent > 20000: time.sleep(4)
                     b = job.stdout.read(18800)
                     if not b: break
                     self.wfile.write(b); sent += len(b)

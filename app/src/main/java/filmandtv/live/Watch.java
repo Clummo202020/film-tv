@@ -55,7 +55,8 @@ final class Watch implements AnalyticsListener {
     private Channel channel;
     private List<Channel> copies = new ArrayList<>();  // the streams of this channel
     private int at, tries, moved;  // which of them, how often it has failed, and how many have been given up on
-    private final ArrayDeque<Long> stops = new ArrayDeque<>();  // when it has had to wait, in the last minute
+    private final ArrayDeque<long[]> stops = new ArrayDeque<>();  // when it has had to wait, in the last minute
+    private long stoppedAt;
     private boolean shown;  // there has been a picture from this stream
     private long waiting, began, furthest;  // since when nothing has come, since when it has waited, and how far has come
 
@@ -75,6 +76,7 @@ final class Watch implements AnalyticsListener {
         rate = 0;
         tries = 0;
         told.trouble("");
+        view.setKeepContentOnPlayerReset(false);
         begin();
     }
 
@@ -114,6 +116,7 @@ final class Watch implements AnalyticsListener {
     /** Lets go of what is playing at once: a provider may allow only one at a time, and takes a moment to notice. */
     void drop() {
         later.removeCallbacksAndMessages(null);
+        view.setKeepContentOnPlayerReset(false);
         if (player != null) { player.stop(); player.clearMediaItems(); }
         channel = null;
         told.trouble("");
@@ -131,11 +134,13 @@ final class Watch implements AnalyticsListener {
         boolean all = moved >= copies.size();  // none of them will do: wait, and go round again
         last = why;
         told.trouble(all ? BROKEN : "Trying another stream…\n(" + why + ")");
+        view.setKeepContentOnPlayerReset(false);
         later.postDelayed(this::begin, all ? 6000 : 100);
     }
 
     private void begin() {
         shown = false;
+        stoppedAt = 0;
         later.removeCallbacksAndMessages(null);
         if (player == null) {
             DefaultRenderersFactory renderers = new DefaultRenderersFactory(context).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON).setEnableDecoderFallback(true).forceEnableMediaCodecAsynchronousQueueing();
@@ -219,6 +224,7 @@ final class Watch implements AnalyticsListener {
         Log.i("LiveTV", "trying again (" + tries + "): " + why);
         later.removeCallbacksAndMessages(null);
         if (tries > 3) told.trouble(BROKEN);
+        view.setKeepContentOnPlayerReset(true);
         later.postDelayed(this::begin, tries < 2 ? 500 : tries < 4 ? 2000 : 8000);
     }
 
@@ -235,11 +241,15 @@ final class Watch implements AnalyticsListener {
 
     @Override public void onPlaybackStateChanged(EventTime when, int state) {
         if (state == Player.STATE_BUFFERING && shown) waits++;
-        if (state == Player.STATE_BUFFERING && shown && others()) {
-            long now = SystemClock.elapsedRealtime();
-            stops.add(now);
-            while (now - stops.peek() > 60000) stops.remove();
-            if (stops.size() >= 5) { next("stopped 5 times in a minute"); return; }
+        long now = SystemClock.elapsedRealtime();
+        if (state == Player.STATE_BUFFERING && shown) stoppedAt = now;
+        if (state == Player.STATE_READY && stoppedAt != 0) {  // a short wait is nothing, but not when it is mostly waiting
+            stops.add(new long[] {now, now - stoppedAt});
+            stoppedAt = 0;
+            long all = 0;
+            while (now - stops.peek()[0] > 60000) stops.remove();
+            for (long[] one : stops) all += one[1];
+            if (all > 20000 && others()) { next("waiting for a third of the last minute"); return; }
         }
         if (state == Player.STATE_ENDED && player.getMediaItemCount() > 0) again("the stream ended");
         if (state == Player.STATE_READY) told.trouble("");
