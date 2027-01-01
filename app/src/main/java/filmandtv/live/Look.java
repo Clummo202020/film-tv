@@ -68,6 +68,17 @@ final class Look {
 
     void dot(Canvas on, float x, float y, float size, int colour) { fill.setColor(colour); on.drawCircle(x, y, size, fill); }
 
+    /** A red play sign, with its left at x and its middle at y. */
+    void play(Canvas on, float x, float y, float size) {
+        android.graphics.Path path = new android.graphics.Path();
+        path.moveTo(x, y - size / 2);
+        path.lineTo(x + size * 0.88f, y);
+        path.lineTo(x, y + size / 2);
+        path.close();
+        fill.setColor(RED);
+        on.drawPath(path, fill);
+    }
+
     void bar(Canvas on, float x, float y, float width, float height, float done) {
         box(on, new RectF(x, y, x + width, y + height), height / 2, 0x33FFFFFF);
         if (done > 0) box(on, new RectF(x, y, x + width * Math.min(1, done), y + height), height / 2, RED);

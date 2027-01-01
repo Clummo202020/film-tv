@@ -14,12 +14,19 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.TrackGroup;
+import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.Tracks;
 import androidx.media3.common.util.UnstableApi;
+import androidx.media3.datasource.DataSource;
+import androidx.media3.datasource.DataSpec;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.TransferListener;
 import androidx.media3.exoplayer.DecoderCounters;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.analytics.AnalyticsListener;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory;
@@ -32,8 +39,8 @@ import java.util.Set;
 
 /** Plays one channel at a time, and keeps trying when it stops: nobody should have to do anything about it. */
 @OptIn(markerClass = UnstableApi.class)
-final class Watch implements Player.Listener {
-    interface Told { void trouble(String words); }
+final class Watch implements AnalyticsListener {
+    interface Told { void trouble(String words); void rate(float rate); }
 
     private static final int STALLED = 8000, STUCK = 2500, SLOW = 4000;  // without anything coming, and with plenty here but not playing
     private static final String BROKEN = "This channel isn't working right now.\nTry another one.";
@@ -48,7 +55,7 @@ final class Watch implements Player.Listener {
     private int at, tries, moved;  // which of them, how often it has failed, and how many have been given up on
     private final ArrayDeque<Long> stops = new ArrayDeque<>();  // when it has had to wait, in the last minute
     private boolean shown;  // there has been a picture from this stream
-    private long waiting;
+    private long waiting, began, furthest;  // since when nothing has come, since when it has waited, and how far has come
 
     Watch(Context context, PlayerView view, Told told) { this.context = context; this.view = view; this.told = told; }
 
@@ -104,34 +111,42 @@ final class Watch implements Player.Listener {
         shown = false;
         later.removeCallbacksAndMessages(null);
         if (player == null) {
-            DefaultRenderersFactory renderers = new DefaultRenderersFactory(context).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON).setEnableDecoderFallback(true);
+            DefaultRenderersFactory renderers = new DefaultRenderersFactory(context).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON).setEnableDecoderFallback(true).forceEnableMediaCodecAsynchronousQueueing();
             DefaultExtractorsFactory readers = new DefaultExtractorsFactory().setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES);
-            DefaultHttpDataSource.Factory web = new DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(10000).setReadTimeoutMs(10000);
+            DefaultHttpDataSource.Factory web = new DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(10000).setReadTimeoutMs(10000).setTransferListener(traffic);
             player = new ExoPlayer.Builder(context, renderers).setMediaSourceFactory(new DefaultMediaSourceFactory(web, readers))
-                    .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(15000, 50000, 1000, 3000).build())
+                    .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(30000, 60000, 1500, 3000).setTargetBufferBytes(100 << 20).setPrioritizeTimeOverSizeThresholds(false).build())
                     .setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true).build();
-            player.addListener(this);
+            player.addAnalyticsListener(this);
+            player.setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF);
+            player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon().setPreferredAudioLanguage("en").build());
             view.setPlayer(player);
         }
         String url = copies.get(at).url;
         MediaItem.Builder item = new MediaItem.Builder().setUri(Uri.parse(url));
         if (playlists.contains(url)) item.setMimeType(MimeTypes.APPLICATION_M3U8);
         player.setMediaItem(item.build());
+        measured = frames = 0;
+        player.setVideoFrameMetadataListener((time, release, format, media) -> measure(time));
+        applied = false;
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon().clearOverridesOfType(C.TRACK_TYPE_AUDIO).build());
         player.prepare();
         player.play();
-        waiting = SystemClock.elapsedRealtime();
+        waiting = began = SystemClock.elapsedRealtime();
+        furthest = Long.MIN_VALUE;
         later.postDelayed(check, 1000);
     }
 
     private final Runnable check = new Runnable() {
         @Override public void run() {
             if (player == null) return;
-            if (player.getPlaybackState() != Player.STATE_BUFFERING) waiting = SystemClock.elapsedRealtime();
+            long now = SystemClock.elapsedRealtime(), here = player.getBufferedPosition();
+            if (player.getPlaybackState() != Player.STATE_BUFFERING) { waiting = began = now; furthest = here; }
             else {
-                long waited = SystemClock.elapsedRealtime() - waiting;
-                boolean plenty = player.getBufferedPosition() - player.getCurrentPosition() > 4000;
-                if (waited > (plenty ? STUCK : !others() ? STALLED : shown ? SLOW : 7000)) {
-                    String why = (plenty ? "stuck" : "nothing coming") + ", at " + player.getCurrentPosition() + " with up to " + player.getBufferedPosition() + counted("picture", player.getVideoDecoderCounters()) + counted("sound", player.getAudioDecoderCounters());
+                boolean plenty = here - player.getCurrentPosition() > 4000;
+                if (!plenty && here > furthest + 200) { furthest = here; waiting = now; }  // filling up again: give it time
+                if (now - waiting > (plenty ? STUCK : !others() ? STALLED : shown ? SLOW : 7000) || now - began > 15000) {
+                    String why = (plenty ? "stuck" : "nothing coming") + ", at " + player.getCurrentPosition() + " with up to " + here + counted("picture", player.getVideoDecoderCounters()) + counted("sound", player.getAudioDecoderCounters());
                     if (!plenty && others()) next(why); else again(why);
                     return;
                 }
@@ -152,13 +167,15 @@ final class Watch implements Player.Listener {
         long now = SystemClock.elapsedRealtime();
         if (c != null) {
             c.ensureUpdated();
-            int all = c.renderedOutputBufferCount + c.droppedBufferCount + c.skippedOutputBufferCount;
-            if (countedAt == 0 || all < counted) { counted = all; countedAt = now; rate = 0; }
-            else if (now - countedAt >= 2000) { rate = (all - counted) * 1000f / (now - countedAt); counted = all; countedAt = now; }
+            int shown = c.renderedOutputBufferCount + c.droppedBufferCount + c.skippedOutputBufferCount;
+            if (countedAt == 0 || shown < counted) { counted = shown; countedAt = now; rate = 0; }
+            else if (now - countedAt >= 2000) { rate = (shown - counted) * 1000f / (now - countedAt); counted = shown; countedAt = now; }
         }
         int transfer = picture == null || picture.colorInfo == null ? 0 : picture.colorInfo.colorTransfer;
-        return Labels.of(picture == null ? 0 : picture.width, picture == null ? 0 : picture.height, rate, transfer == C.COLOR_TRANSFER_ST2084 ? "HDR" : transfer == C.COLOR_TRANSFER_HLG ? "HLG" : "",
+        List<String> all = Labels.of(picture == null ? 0 : picture.width, picture == null ? 0 : picture.height, rate, transfer == C.COLOR_TRANSFER_ST2084 ? "HDR" : transfer == C.COLOR_TRANSFER_HLG ? "HLG" : "",
                 sound == null || sound.sampleMimeType == null ? "" : sound.sampleMimeType, sound == null ? 0 : sound.channelCount);
+        if (sound != null && tracks().size() > 1 && !Labels.language(sound.language, false).isEmpty()) all.add(Labels.language(sound.language, false));
+        return all;
     }
 
     private static String counted(String what, DecoderCounters c) {
@@ -176,7 +193,7 @@ final class Watch implements Player.Listener {
         later.postDelayed(this::begin, tries < 2 ? 300 : tries < 4 ? 2000 : 8000);
     }
 
-    @Override public void onPlayerError(PlaybackException e) {
+    @Override public void onPlayerError(EventTime when, PlaybackException e) {
         if (player == null) return;
         boolean odd = e.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED || e.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED;
         String url = copies.get(at).url;
@@ -185,20 +202,135 @@ final class Watch implements Player.Listener {
         again(e.getErrorCodeName());
     }
 
-    @Override public void onPlaybackStateChanged(int state) {
+    @Override public void onPlaybackStateChanged(EventTime when, int state) {
+        if (state == Player.STATE_BUFFERING && shown) waits++;
         if (state == Player.STATE_BUFFERING && shown && others()) {
             long now = SystemClock.elapsedRealtime();
             stops.add(now);
             while (now - stops.peek() > 60000) stops.remove();
-            if (stops.size() >= 3) { next("keeps stopping"); return; }
+            if (stops.size() >= 4) { next("keeps stopping"); return; }
         }
         if (state == Player.STATE_ENDED) again("the stream ended");
         if (state == Player.STATE_READY) told.trouble("");
     }
 
-    @Override public void onRenderedFirstFrame() {
+    @Override public void onRenderedFirstFrame(EventTime when, Object output, long time) {
         Log.i("LiveTV", "playing after " + (SystemClock.elapsedRealtime() - waiting) + " ms");
         shown = true;
+        waits = 0;
         later.postDelayed(() -> tries = moved = 0, 10000);
+    }
+
+    // ---- the picture's rate, from the times of 100 frames in a row. Called on the player's own thread.
+
+    private volatile int frames, measured;
+    private long firstFrame, lastFrame;
+
+    private void measure(long time) {
+        if (measured != 0) return;
+        if (frames > 1 && Math.abs(time - lastFrame) > 3 * (lastFrame - firstFrame) / (frames - 1) / 2 || frames > 0 && time <= lastFrame) frames = 0;
+        if (frames == 0) firstFrame = time;
+        lastFrame = time;
+        if (++frames < 100) return;
+        measured = 1;
+        float found = FrameRate.usual(1e6 * (frames - 1) / (lastFrame - firstFrame));
+        later.post(() -> { if (player != null) { exact = found; told.rate(found); } });
+    }
+
+    private float exact;
+
+    /** The rate of what is playing, once it is known. */
+    float exact() { return measured == 0 ? 0 : exact; }
+
+    // ---- the sound, where there is a choice
+
+    private boolean applied;
+
+    private final class Sound { TrackGroup group; int track; String name; boolean on; }
+
+    private List<Sound> tracks() {
+        List<Sound> all = new ArrayList<>();
+        if (player == null) return all;
+        for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
+            if (group.getType() != C.TRACK_TYPE_AUDIO) continue;
+            for (int n = 0; n < group.length; n++) {
+                if (!group.isTrackSupported(n)) continue;
+                Format format = group.getTrackFormat(n);
+                Sound one = new Sound();
+                one.group = group.getMediaTrackGroup();
+                one.track = n;
+                one.on = group.isTrackSelected(n);
+                String name = Labels.language(format.language, (format.roleFlags & C.ROLE_FLAG_DESCRIBES_VIDEO) != 0);
+                one.name = name.isEmpty() ? "Audio " + (all.size() + 1) : name;
+                List<String> kind = Labels.of(0, 0, 0, "", String.valueOf(format.sampleMimeType), Math.max(0, format.channelCount));
+                if (!kind.isEmpty()) one.name += "   " + kind.get(0);
+                all.add(one);
+            }
+        }
+        for (int n = 0; n < all.size(); n++) {  // two of the same have to be told apart
+            int same = 1;
+            for (int m = 0; m < n; m++) if (all.get(m).name.equals(all.get(n).name)) same++;
+            if (same > 1) all.get(n).name += "   (" + same + ")";
+        }
+        return all;
+    }
+
+    List<String> sounds() { List<String> names = new ArrayList<>(); for (Sound one : tracks()) names.add(one.name); return names; }
+
+    int sound() { List<Sound> all = tracks(); for (int n = 0; n < all.size(); n++) if (all.get(n).on) return n; return 0; }
+
+    private String memory() { return "sound " + Playlist.plain(channel.name); }
+
+    /** Chosen from the list, and kept for this channel. */
+    void sound(int which) {
+        List<Sound> all = tracks();
+        if (which >= all.size()) return;
+        context.getSharedPreferences("sounds", Context.MODE_PRIVATE).edit().putString(memory(), all.get(which).name).apply();
+        use(all.get(which));
+    }
+
+    private void use(Sound one) { player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon().setOverrideForType(new TrackSelectionOverride(one.group, one.track)).build()); }
+
+    @Override public void onTracksChanged(EventTime when, Tracks tracks) {
+        List<Sound> all = tracks();
+        if (applied || all.isEmpty()) return;
+        applied = true;
+        String wanted = context.getSharedPreferences("sounds", Context.MODE_PRIVATE).getString(memory(), "");
+        for (Sound one : all) if (one.name.equals(wanted) && !one.on) { use(one); return; }
+    }
+
+    // ---- the details, for finding out what is wrong
+
+    private volatile long bytes;
+    private long bytesThen, bytesAt;
+    private float speed;
+    private int waits;
+    private String decoder = "", soundDecoder = "";
+
+    private final TransferListener traffic = new TransferListener() {
+        @Override public void onTransferInitializing(DataSource from, DataSpec what, boolean network) { }
+        @Override public void onTransferStart(DataSource from, DataSpec what, boolean network) { }
+        @Override public void onBytesTransferred(DataSource from, DataSpec what, boolean network, int count) { bytes += count; }
+        @Override public void onTransferEnd(DataSource from, DataSpec what, boolean network) { }
+    };
+
+    @Override public void onVideoDecoderInitialized(EventTime when, String name, long at, long took) { decoder = name; }
+
+    @Override public void onAudioDecoderInitialized(EventTime when, String name, long at, long took) { soundDecoder = name; }
+
+    String details(float tv) {
+        if (player == null) return "";
+        long now = SystemClock.elapsedRealtime(), all = bytes;
+        if (now - bytesAt > 1900) { speed = (all - bytesThen) * 8f / 1000 / (now - bytesAt); bytesThen = all; bytesAt = now; }
+        Format picture = player.getVideoFormat(), sound = player.getAudioFormat();
+        DecoderCounters c = player.getVideoDecoderCounters();
+        if (c != null) c.ensureUpdated();
+        Runtime box = Runtime.getRuntime();
+        return String.format(java.util.Locale.UK, "Picture   %s\nDecoder   %s\nRate   %s, TV %.2f Hz\nSound   %s\nDecoder   %s\nFrames   %d shown, %d dropped\nReady   %.1f seconds\nComing in   %.1f Mb/s\nWaits   %d\nStream   %d of %d\nMemory   %d of %d MB",
+                picture == null ? "-" : picture.width + " x " + picture.height + "  " + String.valueOf(picture.sampleMimeType).replace("video/", "") + (picture.codecs == null ? "" : "  " + picture.codecs), decoder,
+                exact() > 0 ? String.format(java.util.Locale.UK, "%.3f", exact()) : "not known", tv,
+                sound == null ? "-" : String.valueOf(sound.sampleMimeType).replace("audio/", "") + "  " + sound.channelCount + " channels", soundDecoder,
+                c == null ? 0 : c.renderedOutputBufferCount, c == null ? 0 : c.droppedBufferCount, (player.getBufferedPosition() - player.getCurrentPosition()) / 1000f, speed, waits, at + 1, copies.size(),
+                (box.totalMemory() - box.freeMemory()) >> 20, box.maxMemory() >> 20);
     }
 }

@@ -41,7 +41,7 @@ class Do(BaseHTTPRequestHandler):
         elif p.startswith("/hls/live") or p.endswith(".ts"): self.give(open("hls/" + p.split("/")[-1], "rb").read(), "video/mp2t")
         elif p.startswith("/ts") or p.startswith("/cut"):
             self.send_response(200); self.send_header("Content-Type", "video/mp2t"); self.end_headers()
-            job = subprocess.Popen(["ffmpeg", "-v", "error", "-re", "-stream_loop", "-1", "-i", "two.ts" if p.startswith("/ts2") else "one.ts", "-c", "copy", "-f", "mpegts", "-"], stdout=subprocess.PIPE)
+            job = subprocess.Popen(["ffmpeg", "-v", "error", "-re", "-stream_loop", "-1", "-i", "two.ts" if p.startswith("/ts2") else "one.ts", "-map", "0", "-c", "copy", "-f", "mpegts", "-"], stdout=subprocess.PIPE)
             try:
                 sent = 0
                 while True:

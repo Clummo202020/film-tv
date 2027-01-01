@@ -28,4 +28,11 @@ final class Labels {
         if (kind.contains("dts")) return ("DTS " + wide).trim();
         return channels == 1 ? "Mono" : channels == 2 ? "Stereo" : wide;
     }
+
+    static String language(String code, boolean described) {
+        if (described || "nar".equals(code)) return "Audio description";
+        if (code == null || code.isEmpty() || code.startsWith("und") || code.startsWith("q") || code.startsWith("mis") || code.startsWith("mul") || code.startsWith("zxx")) return "";
+        String name = java.util.Locale.forLanguageTag(code).getDisplayLanguage(java.util.Locale.ENGLISH);
+        return name.equals(code) ? "" : name;
+    }
 }

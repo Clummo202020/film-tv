@@ -84,4 +84,17 @@ public class WordsTest {
         assertEquals("sky sports+ 12", Playlist.plain("Sky Sports+ 12 | UHD 50fps"));
         assertEquals("bbc one", Playlist.plain("BBC One HD"));
     }
+
+    @Test public void rates() {
+        float[] tv = {60, 59.94f, 50, 30, 29.97f, 25, 24, 23.976f};
+        assertEquals(2, FrameRate.suited(tv, 50));
+        assertEquals(2, FrameRate.suited(tv, 25));
+        assertEquals(1, FrameRate.suited(tv, 60000 / 1001f));
+        assertEquals(-1, FrameRate.suited(new float[] {60}, 50));
+        assertEquals(50, FrameRate.usual(50.01), 0);
+        assertEquals(0, FrameRate.usual(41), 0);
+        assertEquals("Spanish", Labels.language("es", false));
+        assertEquals("", Labels.language("und", false));
+        assertEquals("Audio description", Labels.language("en", true));
+    }
 }

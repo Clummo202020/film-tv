@@ -43,7 +43,7 @@ public class MainActivity extends Activity {
     private Watch watch;
     private FrameLayout page, picture, setup;
     private View corners;
-    private TextView message;
+    private TextView message, details;
     private boolean full, held, going, fetching;
     private String group = "";  // the group that up and down go through
     private Channel playing;
@@ -76,7 +76,18 @@ public class MainActivity extends Activity {
         panel = new Panel(this, look, guide);
         panel.setVisibility(View.GONE);
         page.addView(panel, new FrameLayout.LayoutParams(-1, -1));
-        watch = new Watch(this, player, this::trouble);
+        watch = new Watch(this, player, new Watch.Told() {
+            @Override public void trouble(String words) { MainActivity.this.trouble(words); }
+            @Override public void rate(float rate) { matched(); }
+        });
+        details = words(22, 0);
+        details.setBackgroundColor(0xC0000000);
+        details.setPadding(px(28), px(22), px(28), px(22));
+        details.setLineSpacing(0, 1.15f);
+        details.setVisibility(View.GONE);
+        FrameLayout.LayoutParams corner = new FrameLayout.LayoutParams(-2, -2);
+        corner.leftMargin = corner.topMargin = px(48);
+        page.addView(details, corner);
         setContentView(page);
         full(false);
         new Thread(() -> {
@@ -102,6 +113,33 @@ public class MainActivity extends Activity {
 
     private void redraw() { grid.invalidate(); panel.invalidate(); bar.invalidate(); }
 
+    private boolean setting(String name, boolean usual) { return getSharedPreferences("settings", MODE_PRIVATE).getBoolean(name, usual); }
+
+    private void flip(String name, boolean usual) { getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean(name, !setting(name, usual)).apply(); }
+
+    /** The TV goes to the picture's rate, but only for the full screen: it goes dark for a moment when it changes. */
+    private void matched() { if (full && setting("matching", true)) FrameRate.match(this, watch.exact()); }
+
+    private final Runnable detail = new Runnable() {
+        @Override public void run() {
+            boolean on = full && setup == null && setting("details", false);
+            details.setVisibility(on ? View.VISIBLE : View.GONE);
+            if (!on) return;
+            details.setText(watch.details(getWindowManager().getDefaultDisplay().getRefreshRate()));
+            later.postDelayed(this, 1000);
+        }
+    };
+
+    private void detail() { later.removeCallbacks(detail); detail.run(); }
+
+    /** The preview goes to the channel that has been moved to. */
+    private void follow() {
+        Channel one = grid.channel();
+        if (one == null || grid.onTabs() || playing != null && one.key.equals(playing.key)) return;
+        group = grid.group();
+        play(one, 500);
+    }
+
     private void trouble(String words) { message.setText(words); }
 
     // ---- the channels
@@ -120,14 +158,13 @@ public class MainActivity extends Activity {
 
     private void play(Channel one, int wait) {
         playing = one;
-        grid.playing(one.key);
         lists.last("channel", one.key);
         lists.last("group", group);
         later.removeCallbacks(begin);
         later.postDelayed(begin, wait);
     }
 
-    private final Runnable begin = new Runnable() { @Override public void run() { if (going && playing != null) watch.play(playing, Playlist.copies(lists.all, playing)); } };
+    private final Runnable begin = new Runnable() { @Override public void run() { if (going && playing != null) { grid.playing(playing.key); watch.play(playing, Playlist.copies(lists.all, playing)); } } };
 
     /** To the next channel of the group, or the one before. */
     private void step(int by) {
@@ -159,6 +196,8 @@ public class MainActivity extends Activity {
         grid.setVisibility(yes ? View.GONE : View.VISIBLE);
         message.setTextSize(TypedValue.COMPLEX_UNIT_PX, (yes ? 40 : 26) * look.scale);
         if (!yes) { later.removeCallbacks(unbar); bar.setVisibility(View.GONE); }
+        else matched();
+        detail();
     }
 
     private void toGuide() {
@@ -207,7 +246,7 @@ public class MainActivity extends Activity {
             return false;
         }
         if (!full) {
-            if (grid.key(code)) return true;
+            if (grid.key(code)) { follow(); return true; }
             if (code != KeyEvent.KEYCODE_DPAD_LEFT) return false;
             panel.groups(grid.groups(), grid.group());
             return true;
@@ -230,7 +269,7 @@ public class MainActivity extends Activity {
         if (panel.open()) {
             if (panel.ofGroups()) {
                 String wanted = panel.group();
-                if (!full) { panel.close(); grid.group(wanted); return; }
+                if (!full) { panel.close(); grid.group(wanted); follow(); return; }
                 group = wanted;
                 panel.channels(group, lists.groups.get(group), playing);
                 return;
@@ -241,7 +280,7 @@ public class MainActivity extends Activity {
             return;
         }
         if (full) { if (bar.open()) { later.removeCallbacks(unbar); bar.hide(); } else about(); return; }
-        if (grid.onTabs()) { grid.key(KeyEvent.KEYCODE_DPAD_DOWN); return; }
+        if (grid.onTabs()) { grid.key(KeyEvent.KEYCODE_DPAD_DOWN); follow(); return; }
         Channel one = grid.channel();
         if (one == null) return;
         Programme what = grid.chosen();
@@ -257,7 +296,7 @@ public class MainActivity extends Activity {
     private void back() {
         if (panel.open()) { panel.close(); return; }
         if (full) { toGuide(); return; }
-        if (!grid.atNow() || grid.onTabs()) { grid.home(grid.channel()); return; }
+        if (!grid.atNow() || grid.onTabs()) { grid.home(grid.channel()); follow(); return; }
         if (SystemClock.elapsedRealtime() - backAt < 3000) { finish(); return; }
         backAt = SystemClock.elapsedRealtime();
         say("Press Back again to leave");
@@ -271,16 +310,34 @@ public class MainActivity extends Activity {
         Channel one = panel.open() ? panel.channel() : full ? playing : grid.channel();
         if (one == null || !full && grid.onTabs()) return;
         boolean mine = lists.favourite(one);
-        boolean more = playing != null && one.key.equals(playing.key) && watch.others();
-        String star = mine ? "Remove from Favourites" : "Add to Favourites";
-        new AlertDialog.Builder(this).setTitle(one.name).setItems(more ? new String[] {"Try another stream", star} : new String[] {star}, (d, n) -> {
-            if (more && n == 0) { panel.close(); watch.other(); return; }
+        boolean on = playing != null && one.key.equals(playing.key);
+        List<String> names = new ArrayList<>(), sounds = on ? watch.sounds() : new ArrayList<>();
+        List<Runnable> does = new ArrayList<>();
+        if (sounds.size() > 1) {
+            names.add("Audio:   " + sounds.get(watch.sound()));
+            does.add(() -> sounds(one));
+        }
+        if (on && watch.others()) { names.add("Try another stream"); does.add(watch::other); }
+        names.add(mine ? "Remove from Favourites" : "Add to Favourites");
+        does.add(() -> {
             lists.favourite(one, !mine);
             if (!lists.groups.containsKey(group)) group = one.group;
-            panel.close();
             grid.fill(lists, lists.groups.containsKey(grid.group()) ? grid.group() : one.group, one);
             say(mine ? "Removed from Favourites" : "Added to Favourites");
-        }).show();
+        });
+        if (full) { names.add("Stream details:   " + (setting("details", false) ? "On" : "Off")); does.add(() -> { flip("details", false); detail(); }); }
+        new AlertDialog.Builder(this).setTitle(one.name).setItems(names.toArray(new String[0]), (d, n) -> { panel.close(); does.get(n).run(); }).show();
+    }
+
+    private void sounds(Channel one) {
+        List<String> all = watch.sounds();
+        if (all.isEmpty()) return;
+        int now = watch.sound();
+        String[] shown = new String[all.size()];
+        for (int n = 0; n < shown.length; n++) shown[n] = all.get(n) + (n == now ? "   ✓" : "");
+        AlertDialog box = new AlertDialog.Builder(this).setTitle("Audio").setItems(shown, (d, n) -> watch.sound(n)).create();
+        box.show();
+        box.getListView().setSelection(now);
     }
 
     private static String site(String link) {
@@ -292,8 +349,9 @@ public class MainActivity extends Activity {
     private void settings() {
         String version = "";
         try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { Log.w("LiveTV", e); }
-        new AlertDialog.Builder(this).setTitle("Live TV " + version).setItems(new String[] {"Playlist 1:   " + site(lists.link(0)), "Playlist 2:   " + site(lists.link(1)), "Refresh the channels and guide"}, (d, n) -> {
+        new AlertDialog.Builder(this).setTitle("Live TV " + version).setItems(new String[] {"Playlist 1:   " + site(lists.link(0)), "Playlist 2:   " + site(lists.link(1)), "Match the TV to the picture:   " + (setting("matching", true) ? "On" : "Off"), "Refresh the channels and guide"}, (d, n) -> {
             if (n < 2) { setup(n); return; }
+            if (n == 2) { flip("matching", true); say(setting("matching", true) ? "The TV will match each channel" : "The TV will stay as it is"); return; }
             say("Refreshing");
             refresh(true);
         }).show();

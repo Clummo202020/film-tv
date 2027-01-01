@@ -249,9 +249,9 @@ final class GuideView extends View {
 
     private void one(Canvas on, Channel one, int n, float y, long now) {
         float middle = y + TALL / 2f;
-        Look.write(on, String.valueOf(one.number), 72, middle, 60, number);
+        if (one.key.equals(playing)) look.play(on, 74, middle, 26); else Look.write(on, String.valueOf(one.number), 72, middle, 60, number);
         boolean logo = look.logo(on, one.logo, 128, y + 10, 92, TALL - 20, this::invalidate);
-        TextPaint with = look.words(22, one.key.equals(playing) ? Look.RED : Look.WHITE, 1);
+        TextPaint with = look.words(22, Look.WHITE, 1);
         float wide = logo ? 222 : 322, start = logo ? 236 : 132;
         StaticLayout words = Look.lines(one.name, with, (int) wide, 2);
         on.save();

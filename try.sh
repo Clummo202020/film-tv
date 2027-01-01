@@ -3,7 +3,7 @@ a() { timeout 60 adb "$@" || echo "FAILED: adb $*"; }
 shot() { timeout 30 adb exec-out screencap -p > shots/$1.png; }
 key() { a shell input keyevent "$1"; sleep "$2"; }
 hold() { a shell input keyevent --longpress "$1"; sleep "$2"; }
-ffmpeg -v error -y -f lavfi -i testsrc2=s=1280x720:r=50 -f lavfi -i sine=440 -t 240 -c:v libx264 -preset ultrafast -b:v 4M -g 50 -pix_fmt yuv420p -c:a mp2 one.ts
+ffmpeg -v error -y -f lavfi -i testsrc2=s=1280x720:r=50 -f lavfi -i sine=440 -t 240 -map 0 -map 1 -map 1 -metadata:s:a:0 language=spa -metadata:s:a:1 language=eng -c:v libx264 -preset ultrafast -b:v 4M -g 50 -pix_fmt yuv420p -c:a mp2 one.ts
 ffmpeg -v error -y -f lavfi -i smptehdbars=s=1280x720:r=50 -f lavfi -i sine=300 -t 20 -c:v libx264 -preset veryfast -g 50 -pix_fmt yuv420p -c:a ac3 two.ts
 ffmpeg -v error -re -stream_loop -1 -i two.ts -c copy -f hls -hls_time 2 -hls_list_size 5 -hls_flags delete_segments hls/live.m3u8 &
 python3 fake_tv.py > shots/served.txt 2>&1 &
@@ -19,7 +19,7 @@ key DPAD_UP 1; key DPAD_CENTER 2; for n in 1 2 3 4 5; do key DEL 0; done; a shel
 key DPAD_DOWN 1; key DPAD_RIGHT 1; shot 06; key DPAD_RIGHT 1; key DPAD_RIGHT 1; key DPAD_RIGHT 2; shot 07; key DPAD_CENTER 5; shot 08; key BACK 2; shot 09
 for n in 1 2 3 4; do key DPAD_DOWN 0; done; sleep 1; shot 10; key DPAD_CENTER 5; shot 11; sleep 4; shot 12
 key DPAD_UP 1; shot 13; sleep 3; key DPAD_LEFT 2; shot 14; key DPAD_LEFT 2; shot 15; key DPAD_DOWN 1; key DPAD_CENTER 2; shot 16; key DPAD_DOWN 1; key DPAD_CENTER 14; shot 17; key DPAD_UP 5; shot 18
-key DPAD_CENTER 4; shot 18; key DPAD_CENTER 2; shot 32; key DPAD_CENTER 4; key BACK 3; shot 19; hold DPAD_CENTER 2; shot 20; key DPAD_CENTER 2; shot 21; key DPAD_LEFT 2; shot 22; for n in 1 2 3 4 5; do key DPAD_DOWN 0; done; sleep 1; key DPAD_CENTER 3; shot 23
+hold DPAD_CENTER 2; shot 38; key DPAD_CENTER 2; shot 39; key DPAD_CENTER 3; hold DPAD_CENTER 2; for n in 1 2 3 4; do key DPAD_DOWN 0; done; key DPAD_CENTER 4; shot 40; key DPAD_CENTER 3; shot 32; key DPAD_CENTER 4; key BACK 3; shot 19; hold DPAD_CENTER 2; shot 20; key DPAD_CENTER 2; shot 21; key DPAD_LEFT 2; shot 22; for n in 1 2 3 4 5; do key DPAD_DOWN 0; done; sleep 1; key DPAD_CENTER 3; shot 23
 for n in 1 2 3 4 5 6 7 8 9; do key DPAD_UP 0; done; for n in 1 2 3 4 5 6 7 8 9; do key DPAD_LEFT 0; done; key DPAD_RIGHT 0; key DPAD_RIGHT 1; key DPAD_DOWN 0; for n in 1 2 3 4 5; do key DPAD_DOWN 0; done; sleep 1; shot 33; key DPAD_CENTER 30; key DPAD_CENTER 3; shot 34; hold DPAD_CENTER 2; shot 35; key DPAD_CENTER 2; shot 36; sleep 5; key DPAD_CENTER 3; shot 37; key BACK 3
 key MENU 2; shot 27; key DPAD_CENTER 2; shot 28; key BACK 1; key BACK 2; a shell am force-stop filmandtv.live; a shell am start -n filmandtv.live/.MainActivity; sleep 8; shot 30
 a shell dumpsys meminfo filmandtv.live | grep -E "TOTAL|Java Heap"
