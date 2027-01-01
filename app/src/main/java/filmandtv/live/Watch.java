@@ -17,6 +17,7 @@ import androidx.media3.common.Player;
 import androidx.media3.common.TrackGroup;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
+import androidx.media3.common.VideoSize;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DataSpec;
@@ -65,6 +66,8 @@ final class Watch implements AnalyticsListener {
         if (channel != null && channel.key.equals(one.key) && player != null) { channel = one; return; }
         channel = one;
         this.copies = copies;
+        Set<String> poor = poor();  // those found to be below 1080 come last
+        if (copies.size() > 2) copies.subList(1, copies.size()).sort(java.util.Comparator.comparing(each -> poor.contains(each.key)));
         at = moved = 0;
         stops.clear();
         countedAt = 0;
@@ -82,6 +85,18 @@ final class Watch implements AnalyticsListener {
         if (player != null) player.release();
         player = null;
         view.setPlayer(null);
+    }
+
+    private Set<String> poor() { return context.getSharedPreferences("streams", Context.MODE_PRIVATE).getStringSet("poor", new HashSet<>()); }
+
+    /** Labels can be wrong, so the picture itself says how good it is. One that was swapped to has to be 1080 or better, while there are more to try. */
+    @Override public void onVideoSizeChanged(EventTime when, VideoSize size) {
+        if (player == null || size.height == 0) return;
+        boolean low = size.height < 900 && size.width < 1700;
+        Set<String> poor = new HashSet<>(poor());
+        String key = copies.get(at).key;
+        if (low ? poor.add(key) : poor.remove(key)) context.getSharedPreferences("streams", Context.MODE_PRIVATE).edit().putStringSet("poor", poor).apply();
+        if (low && moved > 0 && moved < copies.size() - 1) next("only " + size.width + " x " + size.height);
     }
 
     boolean others() { return copies.size() > 1; }

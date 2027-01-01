@@ -3,7 +3,7 @@ a() { timeout 60 adb "$@" || echo "FAILED: adb $*"; }
 shot() { timeout 30 adb exec-out screencap -p > shots/$1.png; }
 key() { a shell input keyevent "$1"; sleep "$2"; }
 hold() { a shell input keyevent --longpress "$1"; sleep "$2"; }
-ffmpeg -v error -y -f lavfi -i testsrc2=s=1280x720:r=50 -f lavfi -i sine=440 -t 240 -map 0 -map 1 -map 1 -metadata:s:a:0 language=spa -metadata:s:a:1 language=eng -c:v libx264 -preset ultrafast -b:v 4M -g 50 -pix_fmt yuv420p -c:a mp2 one.ts
+ffmpeg -v error -y -f lavfi -i testsrc2=s=1920x1080:r=50 -f lavfi -i sine=440 -t 240 -map 0 -map 1 -map 1 -metadata:s:a:0 language=spa -metadata:s:a:1 language=eng -c:v libx264 -preset ultrafast -b:v 4M -g 50 -pix_fmt yuv420p -c:a mp2 one.ts
 ffmpeg -v error -y -f lavfi -i smptehdbars=s=1280x720:r=50 -f lavfi -i sine=300 -t 20 -c:v libx264 -preset veryfast -g 50 -pix_fmt yuv420p -c:a ac3 two.ts
 ffmpeg -v error -re -stream_loop -1 -i two.ts -c copy -f hls -hls_time 2 -hls_list_size 5 -hls_flags delete_segments hls/live.m3u8 &
 python3 fake_tv.py > shots/served.txt 2>&1 &
