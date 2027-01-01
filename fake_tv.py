@@ -31,7 +31,7 @@ class Do(BaseHTTPRequestHandler):
         elif p == "/list.m3u": self.give(LIST, "audio/mpegurl")
         elif p.startswith("/logo/"):
             im = Image.new("RGBA", (200, 110)); d = ImageDraw.Draw(im); n = int(p[6:-4]); d.rounded_rectangle([5, 5, 195, 105], 20, fill=(n * 37 % 200 + 40, n * 71 % 200 + 20, n * 113 % 200 + 40, 255)); b = io.BytesIO(); im.save(b, "PNG"); self.give(b.getvalue(), "image/png")
-        elif p.startswith("/hls/"): self.give(open("hls/live.m3u8", "rb").read(), "application/vnd.apple.mpegurl")
+        elif p.startswith("/hls/") and p.endswith(".m3u8"): self.give(open("hls/live.m3u8", "rb").read(), "application/vnd.apple.mpegurl")
         elif p.startswith("/hls/live") or p.endswith(".ts"): self.give(open("hls/" + p.split("/")[-1], "rb").read(), "video/mp2t")
         elif p.startswith("/ts"):
             self.send_response(200); self.send_header("Content-Type", "video/mp2t"); self.end_headers()

@@ -88,10 +88,16 @@ final class Watch implements Player.Listener {
         @Override public void run() {
             if (player == null) return;
             if (player.getPlaybackState() != Player.STATE_BUFFERING) waiting = SystemClock.elapsedRealtime();
-            else if (SystemClock.elapsedRealtime() - waiting > STALLED) { again("nothing coming, at " + player.getCurrentPosition() + " with up to " + player.getBufferedPosition()); return; }
+            else if (SystemClock.elapsedRealtime() - waiting > STALLED) { again("nothing coming, at " + player.getCurrentPosition() + " with up to " + player.getBufferedPosition() + counted("picture", player.getVideoDecoderCounters()) + counted("sound", player.getAudioDecoderCounters())); return; }
             later.postDelayed(this, 2000);
         }
     };
+
+    private static String counted(String what, androidx.media3.exoplayer.DecoderCounters c) {
+        if (c == null) return ", no " + what;
+        c.ensureUpdated();
+        return ", " + what + " in " + c.queuedInputBufferCount + " out " + c.renderedOutputBufferCount + " dropped " + c.droppedBufferCount;
+    }
 
     private void again(String why) {
         Log.i("LiveTV", "trying again (" + ++tries + "): " + why);
