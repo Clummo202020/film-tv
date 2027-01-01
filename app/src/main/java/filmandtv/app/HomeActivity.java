@@ -37,7 +37,7 @@ public class HomeActivity extends Activity {
     private Dock dock;
     private int held = -1;  // the row in the banner in use
     private android.widget.FrameLayout stage;  // they are on it, over the spotlight
-    private boolean opening;
+    private boolean opening, offered;  // the offer to go back to a backup, when there is no library
     private long looked;
     private final Runnable look2 = () -> scan(false);
 
@@ -168,7 +168,7 @@ public class HomeActivity extends Activity {
             }
             List<Library.Row> ready = found;
             String say = problem;
-            runOnUiThread(() -> { opening = false; if (!isDestroyed()) { use(ready, say); if (!paused && !Scanner.isBusy()) scan(false); if (!paused && Library.get() != null) Tube.get(this).refresh(this, false, this::load); if (!paused && Library.get() != null) tech(); } });
+            runOnUiThread(() -> { opening = false; if (!isDestroyed()) { use(ready, say); if (!paused && !Scanner.isBusy()) scan(false); if (!paused && Library.get() != null) Tube.get(this).refresh(this, false, this::load); if (!paused && Library.get() != null) { tech(); Backup.daily(getApplicationContext()); } if (!paused && Library.get() == null && !offered) { offered = true; Backup.restore(this, true); } } });
         }).start();
     }
 
@@ -361,6 +361,10 @@ public class HomeActivity extends Activity {
         actions.add(() -> scan(true));
         names.add("Delete watched files...");
         actions.add(() -> Edits.watched(this, this::load));
+        names.add("Back up now:   last " + Backup.last(this));
+        actions.add(() -> Backup.ask(this));
+        names.add("Restore from a backup...");
+        actions.add(() -> Backup.restore(this, false));
         names.add("Fanart.tv personal key:   " + (held.getString("fanart_key", "").isEmpty() ? "None" : "Set"));
         actions.add(() -> {
             EditText typed = new EditText(this);

@@ -18,7 +18,10 @@ a logcat -c
 a shell am start -n filmandtv.app/.HomeActivity; sleep 9; shot 01
 again() { a shell am force-stop filmandtv.app; a shell am start -n filmandtv.app/.HomeActivity; sleep 7; }
 a shell "cp /sdcard/Movies/film.mkv /sdcard/Movies/12-8.mkv; cp /sdcard/Movies/film.mkv /sdcard/Movies/24-27.mkv"
-again; key DPAD_DOWN 3; shot 50; key DPAD_RIGHT 2; a shell input keyevent DPAD_DOWN; shot 52; sleep 2; shot 53; key DPAD_DOWN 3; shot 54; for n in 1 2 3 4; do key DPAD_RIGHT 1; done; sleep 1; shot 55; key DPAD_DOWN 3; shot 56; key DPAD_DOWN 3; shot 57; key DPAD_DOWN 2; shot 58; key DPAD_UP 2; key DPAD_UP 3; shot 59; key DPAD_UP 2; key DPAD_UP 2; key DPAD_UP 3; shot 60; key DPAD_UP 3; shot 61
+# a backup, then everything is wiped, then it is brought back
+again; key DPAD_UP 2; key DPAD_LEFT 2; key DPAD_CENTER 2; for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do key DPAD_DOWN 0; done; key DPAD_UP 1; key DPAD_UP 1; shot 30; key DPAD_CENTER 4; shot 31; a shell "ls -l '/sdcard/Film and TV backup'"
+again; key DPAD_RIGHT 1; hold DPAD_CENTER 2; key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_CENTER 3; shot 32; key DPAD_UP 2; key DPAD_LEFT 2; key DPAD_CENTER 2; for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do key DPAD_DOWN 0; done; key DPAD_UP 1; key DPAD_UP 1; key DPAD_CENTER 4
+a shell 'rm /sdcard/Download/filmandtv-copy.json'; a shell pm clear filmandtv.app; a shell pm grant filmandtv.app android.permission.READ_EXTERNAL_STORAGE; a shell pm grant filmandtv.app android.permission.WRITE_EXTERNAL_STORAGE; again; shot 33; key DPAD_CENTER 12; shot 34; key DPAD_UP 2; shot 35; key DPAD_LEFT 2; key DPAD_CENTER 2; for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do key DPAD_DOWN 0; done; key DPAD_UP 1; shot 36; key DPAD_CENTER 3; shot 37; key DPAD_CENTER 2; shot 38; key BACK 1; a shell "ls -l '/sdcard/Film and TV backup'"
 } 2>&1 | tee shots/steps.txt
 timeout 30 adb logcat -d -s FilmTV AndroidRuntime > shots/log.txt
 kill %1
