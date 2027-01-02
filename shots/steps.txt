@@ -1,0 +1,13 @@
+films/./: 56 files pushed, 0 skipped. 99.6 MB/s (269184878 bytes in 2.576s)
+filmandtv-copy.json: 1 file pushed, 0 skipped. 311.3 MB/s (28523 bytes in 0.000s)
+new/short.mkv: 1 file pushed, 0 skipped. 250.4 MB/s (3573626 bytes in 0.014s)
+new/short.mkv: 1 file pushed, 0 skipped. 273.7 MB/s (3573626 bytes in 0.012s)
+new/short.mkv: 1 file pushed, 0 skipped. 279.1 MB/s (3573626 bytes in 0.012s)
+new/short.mkv: 1 file pushed, 0 skipped. 254.1 MB/s (3573626 bytes in 0.013s)
+filmandtv.apk: 1 file pushed, 0 skipped. 317.1 MB/s (12230456 bytes in 0.037s)
+Performing Push Install
+Success
+Starting: Intent { cmp=filmandtv.app/.HomeActivity }
+new/watched.db: 1 file pushed, 0 skipped. 118.9 MB/s (65536 bytes in 0.001s)
+Starting: Intent { cmp=filmandtv.app/.HomeActivity }
+Starting: Intent { cmp=filmandtv.app/.HomeActivity }
