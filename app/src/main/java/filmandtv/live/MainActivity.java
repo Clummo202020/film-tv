@@ -37,6 +37,7 @@ public class MainActivity extends Activity {
     private Look look;
     private Lists lists;
     private Guide guide;
+    private Store store;
     private GuideView grid;
     private Panel panel;
     private Bar bar;
@@ -55,7 +56,10 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         look = new Look(this);
         lists = new Lists(this);
-        guide = new Guide(getApplicationContext(), this::redraw);
+        guide = Guide.get(this);
+        guide.changed = this::redraw;
+        store = Store.get(this);
+        store.changed = this::redraw;
         guide.fresh = this::events;
         page = new FrameLayout(this);
         grid = new GuideView(this, look, guide);
@@ -114,6 +118,11 @@ public class MainActivity extends Activity {
         view.setTextColor(Look.WHITE);
         view.setTypeface(getResources().getFont(weight == 0 ? R.font.inter : weight == 1 ? R.font.inter_semibold : R.font.inter_bold));
         return view;
+    }
+
+    @Override protected void onDestroy() {
+        super.onDestroy();
+        guide.changed = guide.fresh = store.changed = () -> { };
     }
 
     private void redraw() { grid.invalidate(); panel.invalidate(); bar.invalidate(); }
@@ -258,6 +267,11 @@ public class MainActivity extends Activity {
             if (event.getAction() == KeyEvent.ACTION_UP) settings();
             return true;
         }
+        if (code == KeyEvent.KEYCODE_MEDIA_RECORD) {
+            Channel one = full ? playing : grid.channel();
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0 && one != null && !panel.open()) { record(one, full ? guide.now(one.id) : grid.chosen()); if (full) about(); }
+            return true;
+        }
         if (event.getAction() == KeyEvent.ACTION_DOWN && move(code)) return true;
         return super.dispatchKeyEvent(event);
     }
@@ -292,11 +306,15 @@ public class MainActivity extends Activity {
             case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_CHANNEL_UP: step(1); return true;
             case KeyEvent.KEYCODE_DPAD_DOWN: case KeyEvent.KEYCODE_CHANNEL_DOWN: step(-1); return true;
             case KeyEvent.KEYCODE_DPAD_LEFT:
+                if (bar.open() && bar.chosen) { bar.chosen = false; bar.invalidate(); return true; }
                 later.removeCallbacks(unbar);
                 bar.setVisibility(View.GONE);
                 if (lists.groups.containsKey(group)) panel.channels(group, lists.groups.get(group), playing);
                 return true;
-            case KeyEvent.KEYCODE_DPAD_RIGHT: case KeyEvent.KEYCODE_INFO: about(); return true;
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                if (bar.open()) { later.removeCallbacks(unbar); later.postDelayed(unbar, 7000); bar.chosen = true; bar.invalidate(); } else about();
+                return true;
+            case KeyEvent.KEYCODE_INFO: about(); return true;
             case KeyEvent.KEYCODE_GUIDE: toGuide(); return true;
             default: return false;
         }
@@ -321,6 +339,7 @@ public class MainActivity extends Activity {
             if (one != null) { play(one, 0); about(); }
             return;
         }
+        if (full && bar.open() && bar.chosen) { record(playing, guide.now(playing.id)); about(); return; }
         if (full) { if (bar.open()) { later.removeCallbacks(unbar); bar.hide(); } else about(); return; }
         Channel one = grid.channel();
         if (one == null) return;
@@ -391,6 +410,17 @@ public class MainActivity extends Activity {
         }
         if (on && watch.others()) { names.add("Try another stream"); does.add(watch::other); }
         if (!others.isEmpty()) { names.add("Also showing on…"); does.add(() -> elsewhere(one, others)); }
+        Programme what = panel.open() || full ? guide.now(one.id) : grid.chosen();
+        Recording taken = what == null ? store.going(one.key) : store.of(one.id, what);
+        names.add(taken == null ? "Record" : taken.state == Recording.GOING ? "Stop recording" : "Don't record");
+        does.add(() -> record(one, what));
+        if (what != null) {
+            Series series = store.series(what.title);
+            names.add(series == null ? "Record every episode…" : "Stop recording every episode");
+            does.add(() -> every(one, what, series));
+        }
+        names.add("Recordings…");
+        does.add(this::recordings);
         names.add(mine ? "Remove from Favourites" : "Add to Favourites");
         does.add(() -> {
             lists.favourite(one, !mine);
@@ -400,6 +430,155 @@ public class MainActivity extends Activity {
         });
         if (full) { names.add("Stream details:   " + (setting("details", false) ? "On" : "Off")); does.add(() -> { flip("details", false); detail(); }); }
         new AlertDialog.Builder(this).setTitle(one.name).setItems(names.toArray(new String[0]), (d, n) -> { panel.close(); does.get(n).run(); }).show();
+    }
+
+    // ---- recording
+
+    private static final long MINUTE = 60_000;
+
+    private static Series.Showing showing(Channel one, Programme what) {
+        Series.Showing made = new Series.Showing();
+        made.guide = one.id; made.title = what.title; made.sub = what.sub; made.text = what.text; made.start = what.start; made.stop = what.stop; made.live = what.live;
+        return made;
+    }
+
+    /** Records a programme, or stops doing so. Without one, it is for as long as is chosen. */
+    private void record(Channel one, Programme what) {
+        Recording taken = what == null ? store.going(one.key) : store.of(one.id, what);
+        if (taken != null && taken.state == Recording.GOING) { Recorder.stop(taken); say("Recording stopped"); return; }
+        if (taken != null) { store.remove(taken); new Thread(() -> Planner.arm(this)).start(); say("It won't be recorded"); return; }
+        long now = System.currentTimeMillis();
+        if (what == null) {
+            String[] names = {"30 minutes", "1 hour", "2 hours", "3 hours"};
+            int[] minutes = {30, 60, 120, 180};
+            new AlertDialog.Builder(this).setTitle("Record for").setItems(names, (d, n) -> {
+                Programme made = new Programme();
+                made.title = one.name; made.start = now; made.stop = now + minutes[n] * MINUTE;
+                Recording plan = Planner.plan(this, one, showing(one, made));
+                plan.guide = ""; plan.before = plan.after = 0;
+                begin(plan);
+            }).show();
+            return;
+        }
+        if (what.stop <= now) { say("That has finished"); return; }
+        Recording plan = Planner.plan(this, one, showing(one, what));
+        if (plan.from() < now) plan.before = plan.start - now;  // from here on
+        begin(plan);
+    }
+
+    private void begin(Recording plan) {
+        if (checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(new String[] {android.Manifest.permission.WRITE_EXTERNAL_STORAGE, android.Manifest.permission.READ_EXTERNAL_STORAGE}, 1);
+        store.add(plan);
+        long now = System.currentTimeMillis();
+        say(plan.from() <= now ? "Recording" : "It will be recorded");
+        new Thread(() -> { if (Recorder.due(this)) Recorder.start(this); Planner.arm(this); }).start();
+    }
+
+    private void every(Channel one, Programme what, Series had) {
+        if (had != null) { store.remove(had); new Thread(() -> Planner.arm(this)).start(); say("No more will be recorded"); return; }
+        new AlertDialog.Builder(this).setTitle("Record every " + Words.split(what.title)[0]).setItems(new String[] {"On any channel", "Only on " + one.name}, (d, n) -> {
+            Series made = new Series();
+            made.title = what.title; made.key = one.key; made.channel = one.name;
+            if (n == 1) made.guide = one.id;
+            if (checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(new String[] {android.Manifest.permission.WRITE_EXTERNAL_STORAGE, android.Manifest.permission.READ_EXTERNAL_STORAGE}, 1);
+            store.add(made);
+            new Thread(() -> {
+                Planner.look(getApplicationContext());
+                int found = 0;
+                for (Recording each : store.all()) if (each.series.equals(made.title) && each.state == Recording.PLANNED) found++;
+                int many = found;
+                runOnUiThread(() -> say(many == 0 ? "It will be recorded when it's next on" : many == 1 ? "The next one will be recorded" : "The next " + many + " will be recorded"));
+            }).start();
+        }).show();
+    }
+
+    private static String when(long time) { return Words.day(time).equals(Words.day(System.currentTimeMillis())) ? "Today, " + Words.time(time) : Words.day(time) + ", " + Words.time(time); }
+
+    private static CharSequence lines(String first, String second) {
+        android.text.SpannableString both = new android.text.SpannableString(first + "\n" + second);
+        both.setSpan(new android.text.style.ForegroundColorSpan(Look.GREY), first.length(), both.length(), 0);
+        both.setSpan(new android.text.style.RelativeSizeSpan(0.82f), first.length(), both.length(), 0);
+        return both;
+    }
+
+    private static String size(long bytes) { return bytes >= 1_000_000_000 ? String.format(java.util.Locale.UK, "%.1f GB", bytes / 1e9) : bytes / 1_000_000 + " MB"; }
+
+    private void recordings() {
+        List<Recording> made = store.all();
+        made.removeIf(r -> r.state == Recording.PLANNED);
+        made.sort((a, b) -> Long.compare(b.start, a.start));
+        List<CharSequence> names = new ArrayList<>();
+        List<Runnable> does = new ArrayList<>();
+        for (Recording one : made) {
+            String trouble = one.trouble();
+            names.add(lines(Words.split(one.title)[0], (one.state == Recording.GOING ? "Recording now  •  " : "") + one.channel + "  •  " + when(one.start) + (one.parts.isEmpty() ? "" : "  •  " + Math.max(1, one.length() / MINUTE) + " min  •  " + size(one.bytes())) + (trouble.isEmpty() ? "" : "  •  " + trouble)));
+            does.add(() -> recording(one));
+        }
+        names.add("Coming up…");
+        does.add(this::coming);
+        if (!store.series().isEmpty()) { names.add("Every episode…"); does.add(this::followed); }
+        int extra = getSharedPreferences("settings", MODE_PRIVATE).getInt("extra", 10);
+        names.add("Extra time at the end:   " + extra + " minutes");
+        does.add(() -> { getSharedPreferences("settings", MODE_PRIVATE).edit().putInt("extra", extra == 5 ? 10 : extra == 10 ? 20 : extra == 20 ? 30 : 5).apply(); new Thread(() -> Planner.look(getApplicationContext())).start(); recordings(); });
+        names.add("Test recording from standby");
+        does.add(this::test);
+        new AlertDialog.Builder(this).setTitle("Recordings   •   " + size(Store.folder(this).getUsableSpace()) + " free").setItems(names.toArray(new CharSequence[0]), (d, n) -> does.get(n).run()).show();
+    }
+
+    private void recording(Recording one) {
+        List<String> names = new ArrayList<>();
+        List<Runnable> does = new ArrayList<>();
+        if (!one.parts.isEmpty()) {
+            if (one.position > 30000) { names.add("Carry on from " + one.position / MINUTE + " min"); does.add(() -> watch(one, false)); }
+            names.add(one.position > 30000 ? "Play from the beginning" : "Play");
+            does.add(() -> watch(one, true));
+        }
+        if (one.state == Recording.GOING) { names.add("Stop recording"); does.add(() -> { Recorder.stop(one); say("Recording stopped"); }); }
+        else {
+            names.add("Delete");
+            does.add(() -> {
+                AlertDialog sure = new AlertDialog.Builder(this).setTitle("Delete this recording?").setMessage(one.title).setNegativeButton("Cancel", null).setPositiveButton("Delete", (d, n) -> { store.remove(one); recordings(); }).create();
+                sure.show();
+                sure.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
+            });
+        }
+        new AlertDialog.Builder(this).setTitle(Words.split(one.title)[0]).setItems(names.toArray(new String[0]), (d, n) -> does.get(n).run()).show();
+    }
+
+    private void watch(Recording one, boolean again) { startActivity(new android.content.Intent(this, PlayActivity.class).putExtra("id", one.id).putExtra("again", again)); }
+
+    private void coming() {
+        List<Recording> plans = store.all();
+        plans.removeIf(r -> r.state != Recording.PLANNED);
+        if (plans.isEmpty()) { say("Nothing is waiting to be recorded"); return; }
+        plans.sort((a, b) -> Long.compare(a.start, b.start));
+        CharSequence[] names = new CharSequence[plans.size()];
+        for (int n = 0; n < names.length; n++) names[n] = lines(Words.split(plans.get(n).title)[0], plans.get(n).channel + "  •  " + when(plans.get(n).start) + (plans.get(n).series.isEmpty() ? "" : "  •  every episode"));
+        new AlertDialog.Builder(this).setTitle("Coming up").setItems(names, (d, n) -> new AlertDialog.Builder(this).setTitle(plans.get(n).title).setItems(new String[] {"Don't record this one", "Back to the list"}, (x, i) -> {
+            if (i == 0) { store.remove(plans.get(n)); new Thread(() -> Planner.arm(this)).start(); }
+            coming();
+        }).show()).show();
+    }
+
+    private void followed() {
+        List<Series> all = store.series();
+        CharSequence[] names = new CharSequence[all.size()];
+        for (int n = 0; n < names.length; n++) names[n] = lines(all.get(n).title, all.get(n).any() ? "On any channel" : "Only on " + all.get(n).channel);
+        new AlertDialog.Builder(this).setTitle("Every episode").setItems(names, (d, n) -> new AlertDialog.Builder(this).setTitle(all.get(n).title).setItems(new String[] {"Stop recording every episode", "Back"}, (x, i) -> {
+            if (i == 0) { store.remove(all.get(n)); new Thread(() -> Planner.arm(this)).start(); say("No more will be recorded"); } else followed();
+        }).show()).show();
+    }
+
+    /** A minute of the channel that is on, in three minutes' time, to see whether the box wakes up for it. */
+    private void test() {
+        if (playing == null) return;
+        long now = System.currentTimeMillis();
+        Programme made = new Programme();
+        made.title = "Standby test"; made.start = now + 4 * MINUTE; made.stop = made.start + MINUTE;
+        Recording plan = Planner.plan(this, playing, showing(playing, made));
+        plan.guide = ""; plan.before = plan.after = 0; plan.test = true;
+        begin(plan);
+        new AlertDialog.Builder(this).setTitle("Standby test").setMessage("A minute of " + playing.name + " will be recorded at " + Words.time(plan.start) + ".\n\nTurn the box to standby now. Turn it back on after " + Words.time(plan.stop + MINUTE) + ", and look in Recordings.").setPositiveButton("OK", null).show();
     }
 
     private void sounds(Channel one) {
@@ -431,6 +610,8 @@ public class MainActivity extends Activity {
             names.add("Playlist " + (n + 1) + ":   " + site(lists.link(n)));
             does.add(() -> setup(slot));
         }
+        names.add("Recordings…");
+        does.add(this::recordings);
         if (lists.others(-1) > 1) {
             names.add("Compare the suppliers…");
             does.add(this::compare);

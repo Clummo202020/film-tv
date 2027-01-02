@@ -19,6 +19,7 @@ final class GuideView extends View {
     private static final long HALF = 1800_000L, SPAN = (long) ((1920 - GRID) / MINUTE * 60000);
     private final Look look;
     private final Guide guide;
+    private final Store store;
     private final TextPaint name, title, details, text, hour, clock, cell, cellNow, cellOld, channel;
     private List<String> groups = new ArrayList<>();
     private List<Channel> rows = new ArrayList<>();
@@ -35,6 +36,7 @@ final class GuideView extends View {
         super(context);
         this.look = look;
         this.guide = guide;
+        store = Store.get(context);
         name = look.words(27, Look.GREY, 1);
         title = look.words(50, Look.WHITE, 2);
         details = look.words(26, Look.GREY, 0);
@@ -188,7 +190,9 @@ final class GuideView extends View {
             shown = null;
             return;
         }
-        if (what.live && what.on(now)) look.live(on, x + 20, 64);
+        if (what.live && what.on(now)) x = look.live(on, x + 20, 64);
+        Recording taken = store.of(one.id, what);
+        if (taken != null) look.rec(on, x + 78, 64, taken.state == Recording.GOING);
         String[] words = Words.split(what.title);
         Look.write(on, words[0], 72, 126, 1100, title);
         String about = words[1].isEmpty() ? what.sub : words[1];
@@ -261,6 +265,8 @@ final class GuideView extends View {
         for (Object[] each : write) {
             Programme what = (Programme) each[0];
             float a = (float) each[1] + 20, b = Math.min(1905, (float) each[2] - 14);
+            Recording taken = what.stop > now ? store.of(one.id, what) : null;
+            if (taken != null && b - a > 30) b = look.rec(on, b, middle, taken.state == Recording.GOING) - 12;
             if (b - a < 70) continue;
             if (what.live) { look.dot(on, a + 5, middle, 5.5f, what.stop <= now ? 0x80F0364E : Look.RED); a += 22; }
             Look.write(on, what.title, a, middle, b - a, (TextPaint) each[3]);

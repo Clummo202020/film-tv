@@ -193,4 +193,44 @@ public class WordsTest {
         assertEquals(3, Compare.choose(all, 1).get("bbc one").size());
         assertEquals("{}", Compare.choose(all.subList(0, 3), 3).toString());
     }
+
+    private static Series.Showing on(String guide, String from, int minutes, String title, String text, int rank) {
+        Series.Showing one = new Series.Showing();
+        one.guide = guide; one.start = Words.stamp(from + "00 +0000"); one.stop = one.start + minutes * 60000L; one.title = title; one.text = text; one.rank = rank;
+        return one;
+    }
+
+    private static String chosen(List<Series.Showing> all) { StringBuilder out = new StringBuilder(); for (Series.Showing one : all) out.append(one.guide).append(' ').append(Words.day(one.start)).append(", "); return out.toString(); }
+
+    @Test public void series() {
+        String first = "Highlights from eight Premier League matches.", second = "Highlights from two games as the opening fixtures continue.";
+        List<Series.Showing> all = new java.util.ArrayList<>(java.util.Arrays.asList(on("Two", "202701040810", 60, "Match of the Day", second, 2), on("One", "202701022225", 85, "Match of the Day", first, 1), on("OneEast", "202701022225", 85, "Match of the Day", "Said another way altogether, at some length.", 9),
+                on("One", "202701030725", 85, "Match of the Day", first, 1), on("One", "202701032230", 60, "Match of the Day 2", second, 1), on("One", "202701031200", 60, "Match of the Day Live", "", 1), on("Two", "202701062240", 80, "Match of the Day", "Nine midweek games from the Premier League.", 2)));
+        Series every = new Series();
+        every.title = "Match of the Day";
+        long now = Words.stamp("20270102120000 +0000");
+        List<Recording> had = new java.util.ArrayList<>();
+        assertEquals("One Sat 2 Jan, One Sun 3 Jan, Two Wed 6 Jan, ", chosen(every.choose(all, had, now)));
+        long after = Words.stamp("20270103000000 +0000");  // the first one failed: its repeat
+        assertEquals("One Sun 3 Jan, One Sun 3 Jan, Two Wed 6 Jan, ", chosen(every.choose(all, had, after)));
+        Recording made = new Recording();
+        made.title = "Match of the Day"; made.text = first; made.start = Words.stamp("20270102222500 +0000");
+        had.add(made);
+        assertEquals("One Sun 3 Jan, Two Wed 6 Jan, ", chosen(every.choose(all, had, after)));
+        every.guide = "Two";
+        assertEquals("Two Mon 4 Jan, Two Wed 6 Jan, ", chosen(every.choose(all, had, now)));
+        String news = "The latest national and international news stories.";  // the same words every day
+        every.guide = ""; every.title = "News";
+        assertEquals("One Sat 2 Jan, One Sun 3 Jan, ", chosen(every.choose(java.util.Arrays.asList(on("One", "202701021800", 30, "News", news, 1), on("One", "202701031805", 30, "News", news, 1)), new java.util.ArrayList<>(), now)));
+    }
+
+    @Test public void troubles() throws Exception {
+        Recording one = new Recording();
+        one.state = Recording.MADE;
+        assertEquals("", one.trouble());
+        one.swaps = 2; one.missing = 20500;
+        assertEquals("Swapped twice, 20 seconds missing", Recording.of(one.json()).trouble());
+        one.state = Recording.FAILED;
+        assertEquals("Nothing was recorded", one.trouble());
+    }
 }

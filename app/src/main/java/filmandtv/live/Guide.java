@@ -36,12 +36,17 @@ final class Guide extends SQLiteOpenHelper {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final LruCache<String, List<Programme>> kept = new LruCache<>(120);
     private final Set<String> asked = Collections.synchronizedSet(new HashSet<>());
-    private final Runnable changed;
+    Runnable changed = () -> { }, fresh = () -> { };
+    private final Context context;
+    private static Guide only;
     private int version;  // goes up when new listings come in
 
-    Guide(Context context, Runnable changed) {
+    /** There is one, for the screen and for the recorder. */
+    static synchronized Guide get(Context context) { if (only == null) only = new Guide(context.getApplicationContext()); return only; }
+
+    private Guide(Context context) {
         super(context, "guide.db", null, 1);
-        this.changed = changed;
+        this.context = context;
         settings = context.getSharedPreferences("guide", Context.MODE_PRIVATE);
         setWriteAheadLoggingEnabled(true);
     }
@@ -114,6 +119,37 @@ final class Guide extends SQLiteOpenHelper {
         });
     }
 
+    /** Everything with about this title that is on or to come. Slow. */
+    List<Series.Showing> showings(String title) {
+        List<Series.Showing> found = new ArrayList<>();
+        String plain = Series.plain(title), first = title.replaceAll("^(?i)new[:!] *", "").split(" ")[0];
+        Set<String> seen = new HashSet<>();
+        try (Cursor rows = getReadableDatabase().rawQuery("select id, start, stop, live, title, sub, words from p where stop > ? and title like ? order by file, start", new String[] {String.valueOf(System.currentTimeMillis()), "%" + first.replace("%", "") + "%"})) {
+            while (rows.moveToNext()) {
+                if (!Series.plain(rows.getString(4)).equals(plain) || !seen.add(rows.getString(0) + rows.getLong(1))) continue;
+                Series.Showing one = new Series.Showing();
+                one.guide = rows.getString(0); one.start = rows.getLong(1); one.stop = rows.getLong(2); one.live = rows.getInt(3) == 1;
+                one.title = rows.getString(4); one.sub = rows.getString(5); one.text = rows.getString(6);
+                found.add(one);
+            }
+        } catch (RuntimeException e) { Log.w("LiveTV", "showings", e); }
+        return found;
+    }
+
+    /** Which guide ids have on now what is being recorded. Slow. */
+    Set<String> alike(Recording what) {
+        Set<String> ids = new HashSet<>();
+        String[][] sides = Same.sides(what.title);
+        String now = String.valueOf(System.currentTimeMillis());
+        try (Cursor rows = getReadableDatabase().rawQuery("select id, title, start, live from p where start <= ? and stop > ?", new String[] {now, now})) {
+            while (rows.moveToNext()) {
+                boolean same = what.live ? rows.getInt(3) == 1 && Same.event(what.title, sides, rows.getString(1)) : Series.plain(rows.getString(1)).equals(Series.plain(what.title)) && Math.abs(rows.getLong(2) - what.start) < 600_000;
+                if (same) ids.add(rows.getString(0));
+            }
+        } catch (RuntimeException e) { Log.w("LiveTV", "alike", e); }
+        return ids;
+    }
+
     private List<Programme> read(String id) {
         List<Programme> all = new ArrayList<>();
         try (Cursor rows = getReadableDatabase().rawQuery("select file, start, stop, live, title, sub, words from p where id = ? and stop > ? order by start, file", new String[] {id, String.valueOf(System.currentTimeMillis() - 2 * HOUR)})) {
@@ -149,11 +185,10 @@ final class Guide extends SQLiteOpenHelper {
                 try { if (fetch(n, asking, more)) main.post(this::renewed); }
                 catch (Exception e) { whole = false; Log.w("LiveTV", "guide " + FILES[n] + ": " + e); }
             }
-            if (more && whole) { settings.edit().putStringSet("ids", asking).apply(); main.post(changed); }
+            if (more && whole) { settings.edit().putStringSet("ids", asking).apply(); main.post(() -> changed.run()); }
+            Planner.look(context);
         });
     }
-
-    Runnable fresh = () -> { };
 
     private void renewed() { version++; kept.evictAll(); changed.run(); fresh.run(); }
 

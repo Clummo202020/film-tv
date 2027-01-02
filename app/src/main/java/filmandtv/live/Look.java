@@ -79,6 +79,16 @@ final class Look {
         on.drawPath(path, fill);
     }
 
+    /** The label of something that is being recorded, or is going to be. Its middle at y, and its right at x. Gives back its left. */
+    float rec(Canvas on, float x, float y, boolean now) {
+        TextPaint with = words(18, now ? 0xFFFFFFFF : RED, 2);
+        float width = with.measureText("REC") + 20;
+        RectF where = new RectF(x - width, y - 15, x, y + 15);
+        if (now) box(on, where, 6, RED); else edge(on, where, 6, RED, 2);
+        on.drawText("REC", x - width + 10, y + 6.5f, with);
+        return x - width;
+    }
+
     void bar(Canvas on, float x, float y, float width, float height, float done) {
         box(on, new RectF(x, y, x + width, y + height), height / 2, 0x33FFFFFF);
         if (done > 0) box(on, new RectF(x, y, x + width * Math.min(1, done), y + height), height / 2, RED);

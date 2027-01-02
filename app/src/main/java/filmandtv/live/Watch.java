@@ -44,6 +44,7 @@ import java.util.Set;
 final class Watch implements AnalyticsListener {
     interface Told { void trouble(String words); void rate(float rate); void failed(); }
 
+    static volatile int list = -1;  // the playlist that the picture is coming from now, so that a recording can use another
     private static final int STALLED = 10000, STUCK = 4000, START = 12000;  // without anything coming, and with plenty here but not playing
     private static final String BROKEN = "This channel isn't working right now.\nTry another one.";
     private final Context context;
@@ -89,6 +90,7 @@ final class Watch implements AnalyticsListener {
 
     void stop() {
         later.removeCallbacksAndMessages(null);
+        list = -1;
         if (player != null) player.release();
         player = null;
         view.setPlayer(null);
@@ -166,6 +168,7 @@ final class Watch implements AnalyticsListener {
             player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon().setPreferredAudioLanguage("en").build());
             view.setPlayer(player);
         }
+        list = copies.get(at).list;
         String url = copies.get(at).url;
         MediaItem.Builder item = new MediaItem.Builder().setUri(Uri.parse(url));
         if (playlists.contains(url)) item.setMimeType(MimeTypes.APPLICATION_M3U8);

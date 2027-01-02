@@ -22,12 +22,15 @@ final class Bar extends View {
     private final Supplier<List<String>> playing;
     private List<String> labels = new ArrayList<>();
     private Channel channel;
+    boolean chosen;  // the Record button
+    private final Store store;
 
     Bar(Context context, Look look, Guide guide, Supplier<List<String>> playing) {
         super(context);
         this.playing = playing;
         this.look = look;
         this.guide = guide;
+        store = Store.get(context);
         name = look.words(30, Look.WHITE, 1);
         title = look.words(56, Look.WHITE, 2);
         details = look.words(26, Look.GREY, 0);
@@ -37,7 +40,7 @@ final class Bar extends View {
         shade.setShader(new LinearGradient(0, 500, 0, 1080, new int[] {0x00000000, 0xD9000000, 0xFF000000}, new float[] {0, .6f, 1}, Shader.TileMode.CLAMP));
     }
 
-    void show(Channel one) { channel = one; animate().cancel(); setAlpha(1); setVisibility(VISIBLE); removeCallbacks(again); again.run(); }
+    void show(Channel one) { channel = one; chosen = false; animate().cancel(); setAlpha(1); setVisibility(VISIBLE); removeCallbacks(again); again.run(); }
 
     boolean open() { return getVisibility() == VISIBLE; }
 
@@ -62,6 +65,14 @@ final class Bar extends View {
             on.drawText(one, x + 12, 812, small);
             x += wide + 12;
         }
+        boolean going = store.going(channel.key) != null;
+        String record = going ? "Stop recording" : "Record";
+        float across = small.measureText(record) + 52;
+        RectF button = new RectF(1824 - across, 700, 1824, 748);
+        look.box(on, button, 10, chosen ? 0xFF33333C : 0xB0212127);
+        if (chosen) look.edge(on, button, 10, Look.RED, 4);
+        if (going) look.box(on, new RectF(button.left + 15, 717, button.left + 29, 731), 2, Look.RED); else look.dot(on, button.left + 22, 724, 7, Look.RED);
+        on.drawText(record, button.left + 38, 731.5f, small);
         String time = Words.time(now);
         on.drawText(time, 1824 - clock.measureText(time), 817, clock);
         String[] words = what == null ? new String[] {channel.name, ""} : Words.split(what.title);

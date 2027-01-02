@@ -26,9 +26,19 @@ key DPAD_LEFT 1; shot 24; key DPAD_CENTER 1; key DPAD_UP 1; shot 25; key DPAD_DO
 key MENU 2; shot 27; key DPAD_CENTER 2; shot 28; key BACK 1; key BACK 2; a shell am force-stop filmandtv.live; a shell am start -n filmandtv.live/.MainActivity; sleep 8; shot 30
 fi
 # a second and a third supplier, and which of them are the same underneath
-another() { key MENU 2; for n in $(seq 1 $1); do key DPAD_DOWN 1; done; key DPAD_CENTER 2; a shell input text 10.0.2.2:8000; key ENTER 1; a shell input text $2; key ENTER 1; a shell input text pass1; sleep 1; key ENTER 1; key DPAD_CENTER 10; }
-another 1 bob; shot 60; another 2 cat; shot 61; key MENU 2; shot 62; key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_CENTER 20; shot 63; sleep 140; shot 64; key BACK 6; shot 65
-key MENU 2; for n in 1 2 3 4; do key DPAD_DOWN 1; done; key DPAD_LEFT 1; key DPAD_CENTER 2; shot 66; key DPAD_LEFT 2; shot 67; key BACK 1; key MENU 2; for n in 1 2 3 4; do key DPAD_DOWN 1; done; shot 68; key BACK 1
+another() { key MENU 2; key DPAD_DOWN 1; for n in $(seq 1 $1); do key DPAD_DOWN 1; done; key DPAD_CENTER 2; a shell input text 10.0.2.2:8000; key ENTER 1; a shell input text $2; key ENTER 1; a shell input text pass1; sleep 1; key ENTER 1; key DPAD_CENTER 10; }
+another 1 bob; another 2 cat; shot 61; key MENU 2; shot 62; if [ ! -f quick ]; then for n in 1 2 3 4; do key DPAD_DOWN 1; done; key DPAD_CENTER 20; shot 63; sleep 140; shot 64; key BACK 6; else key BACK 1; fi
+key MENU 2; for n in 1 2 3 4 5; do key DPAD_DOWN 1; done; shot 66; key DPAD_CENTER 3; key DPAD_LEFT 2; shot 67
+# recording: what is on, with the button on the remote, and from the guide every time it is on
+key DPAD_UP 0; for n in 1 2 3 4; do key DPAD_UP 0; done; key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_CENTER 8; shot 70; key MEDIA_RECORD 9; shot 71
+hold DPAD_CENTER 2; shot 72; key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_DOWN 1; shot 73; key DPAD_CENTER 2; shot 74; key DPAD_CENTER 5; shot 75
+key DPAD_CENTER 3; key DPAD_RIGHT 1; shot 76; sleep 20; key MENU 2; key DPAD_CENTER 2; shot 77; key DPAD_CENTER 2; shot 78; key DPAD_CENTER 5; shot 79; key DPAD_RIGHT 4; shot 80; sleep 30; shot 81; key BACK 4
+key DPAD_RIGHT 1; key DPAD_RIGHT 1; key DPAD_CENTER 4; shot 82; key MENU 2; key DPAD_CENTER 2; shot 83; key DPAD_DOWN 1; key DPAD_CENTER 2; shot 84; key BACK 1
+# one whose stream stops
+key BACK 3; key DPAD_LEFT 2; key DPAD_UP 2; key DPAD_CENTER 3; for n in 1 2 3 4 5; do key DPAD_DOWN 1; done; sleep 2; shot 85; key MEDIA_RECORD 2; shot 86; sleep 75
+# from standby
+key MENU 2; key DPAD_CENTER 2; for n in 1 2 3 4 5 6 7; do key DPAD_DOWN 0; done; sleep 1; shot 87; key DPAD_CENTER 3; shot 88; key SLEEP 2; a shell dumpsys deviceidle force-idle; a shell dumpsys power | grep -E "mWakefulness=|deviceidle|mLightDeviceIdle"; sleep 330; a shell dumpsys power | grep -E "mWakefulness="; key WAKEUP 4; a shell dumpsys deviceidle unforce; shot 89; key BACK 1; key MENU 2; key DPAD_CENTER 2; shot 90; key DPAD_CENTER 2; key DPAD_CENTER 6; shot 91; key BACK 3
+a shell "ls -l '/sdcard/Movies/Live TV'"; mkdir -p made; a pull "/sdcard/Movies/Live TV" made/; for f in made/*/*.ts; do echo "$f $(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f")"; done; a shell dumpsys alarm | grep -A3 "filmandtv.live" | head -12
 a shell dumpsys meminfo filmandtv.live | grep -E "TOTAL|Java Heap"
 } 2>&1 | tee shots/steps.txt
 timeout 30 adb logcat -d -s LiveTV AndroidRuntime > shots/log.txt
