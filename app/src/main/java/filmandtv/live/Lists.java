@@ -12,7 +12,6 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -22,8 +21,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** The channels: up to two playlists, the last copy of each kept on the box, and this box's favourites. */
+/** The channels: up to three playlists, the last copy of each kept on the box, and this box's favourites. */
 final class Lists {
+    static final int MOST = 3;  // playlists
     static final String FAVOURITES = "Favourites";
     private final SharedPreferences settings;
     private final File folder;
@@ -42,7 +42,10 @@ final class Lists {
         if (link.isEmpty()) file(slot).delete();
     }
 
-    boolean none() { return link(0).isEmpty() && link(1).isEmpty(); }
+    boolean none() { return others(-1) == 0; }
+
+    /** How many playlists there are besides this one. */
+    int others(int slot) { int n = 0; for (int each = 0; each < MOST; each++) if (each != slot && !link(each).isEmpty()) n++; return n; }
 
     private File file(int slot) { return new File(folder, "list" + slot + ".m3u"); }
 
@@ -74,24 +77,10 @@ final class Lists {
     }
 
     private static void get(String link, File into) throws IOException {
-        HttpURLConnection ask = null;
-        String next = link;
-        for (int hop = 0; hop < 6; hop++) {  // also from http to https, which Android doesn't follow by itself
-            ask = (HttpURLConnection) new URL(next).openConnection();
-            ask.setConnectTimeout(20000);
-            ask.setReadTimeout(60000);
-            ask.setInstanceFollowRedirects(false);
-            int code = ask.getResponseCode();
-            if (code < 300 || code > 399 || ask.getHeaderField("Location") == null) break;
-            next = new URL(new URL(next), ask.getHeaderField("Location")).toString();
-            ask.disconnect();
-        }
-        try {
-            if (ask.getResponseCode() != 200) throw new IOException("answer " + ask.getResponseCode());
-            try (InputStream in = ask.getInputStream(); OutputStream out = new FileOutputStream(into)) {
-                byte[] some = new byte[65536];
-                for (int n; (n = in.read(some)) > 0; ) out.write(some, 0, n);
-            }
+        HttpURLConnection ask = Net.open(link, 20000, 60000);
+        try (InputStream in = ask.getInputStream(); OutputStream out = new FileOutputStream(into)) {
+            byte[] some = new byte[65536];
+            for (int n; (n = in.read(some)) > 0; ) out.write(some, 0, n);
         } finally { ask.disconnect(); }
     }
 
@@ -101,19 +90,22 @@ final class Lists {
         catch (IOException e) { return new ArrayList<>(); }
     }
 
-    /** Both playlists as they were last fetched. Slow. */
+    /** All the playlists as they were last fetched. Slow. */
     List<Channel> kept() {
         List<Channel> both = new ArrayList<>();
         Set<String> first = new HashSet<>();
-        for (int slot = 0; slot < 2; slot++) {
+        for (int slot = 0; slot < MOST; slot++) {
             if (link(slot).isEmpty()) continue;
+            Set<String> here = new HashSet<>();
             for (Channel one : read(file(slot))) {
-                if (slot == 0) first.add(one.group);
-                else if (first.contains(one.group)) one.group += " (2)";
+                here.add(one.group);
+                if (first.contains(one.group)) one.group += " (" + (slot + 1) + ")";
+                one.list = slot;
                 one.key = Integer.toHexString(one.url.hashCode()) + "-" + Integer.toHexString(one.name.hashCode());
                 Names.tidy(one);
                 both.add(one);
             }
+            first.addAll(here);
         }
         int number = 0;
         for (Channel one : both) one.number = ++number;
@@ -126,12 +118,17 @@ final class Lists {
 
     boolean hiding() { return settings.getBoolean("hiding", true); }
 
+    /** Whether the guide has only the first playlist, and the others are there for when a stream fails. */
+    boolean aside() { return settings.getBoolean("aside", false); }
+
+    private int main() { for (int slot = 0; slot < MOST; slot++) if (!link(slot).isEmpty()) return slot; return 0; }
+
     /** All but the places for events that have none. */
     private List<Channel> shown(String watching) {
-        if (!hiding()) return all;
+        if (!hiding() && !aside()) return all;
         List<Channel> shown = new ArrayList<>();
         long now = System.currentTimeMillis();
-        for (Channel one : all) if (one.key.equals(watching) || !Names.idle(one, known.contains(one.id), busy.contains(one.id), now)) shown.add(one);
+        for (Channel one : all) if (aside() && one.list != main()) continue; else if (!hiding() || one.key.equals(watching) || !Names.idle(one, known.contains(one.id), busy.contains(one.id), now)) shown.add(one);
         return shown;
     }
 

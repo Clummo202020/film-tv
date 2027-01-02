@@ -34,9 +34,10 @@ class Do(BaseHTTPRequestHandler):
     def do_GET(self):
         p = self.path
         if p.startswith("/player_api.php"):
-            if "username=andy&password=pass1" not in p: self.give(b'{"user_info":{"auth":0}}', "application/json"); return
+            if not re.search("username=(andy|bob|cat)&password=pass1", p): self.give(b'{"user_info":{"auth":0}}', "application/json"); return
             self.give(json.dumps(API[0] if "categories" in p else API[1]).encode(), "application/json"); return
-        if p.startswith("/live/andy/pass1/"): n = int(p.split("/")[-1][:-3]); p = "/" + {"hls": "ts"}.get(KIND[n], KIND[n]) + "/%d" % n
+        cat = p.startswith("/live/cat/")  # the third supplier makes its own pictures
+        if re.match("/live/(andy|bob|cat)/pass1/", p): n = int(p.split("/")[-1][:-3]); p = "/" + {"hls": "ts"}.get(KIND[n], KIND[n]) + "/%d" % n
         if p == "/my": self.send_response(302); self.send_header("Location", "/list.m3u"); self.end_headers()
         elif p == "/list.m3u": self.give(LIST, "audio/mpegurl")
         elif p.startswith("/logo/"):
@@ -45,7 +46,7 @@ class Do(BaseHTTPRequestHandler):
         elif p.startswith("/hls/live") or p.endswith(".ts"): self.give(open("hls/" + p.split("/")[-1], "rb").read(), "video/mp2t")
         elif p.startswith("/ts") or p.startswith("/cut") or p.startswith("/pause"):
             self.send_response(200); self.send_header("Content-Type", "video/mp2t"); self.end_headers()
-            job = subprocess.Popen(["ffmpeg", "-v", "error", "-re", "-stream_loop", "-1", "-i", "two.ts" if p.startswith("/ts2") else "one.ts", "-map", "0", "-c", "copy", "-f", "mpegts", "-"], stdout=subprocess.PIPE)
+            job = subprocess.Popen(["ffmpeg", "-v", "error", "-re", "-stream_loop", "-1", "-i", "three.ts" if cat else "two.ts" if p.startswith("/ts2") else "one.ts", "-map", "0", "-c", "copy", "-f", "mpegts", "-"], stdout=subprocess.PIPE)
             try:
                 sent = 0
                 while True:

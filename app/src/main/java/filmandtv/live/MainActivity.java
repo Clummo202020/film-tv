@@ -92,14 +92,6 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams corner = new FrameLayout.LayoutParams(-2, -2);
         corner.leftMargin = corner.topMargin = px(48);
         page.addView(details, corner);
-        TextView version = words(20, 1);  // while it is being built and tested
-        version.setText(version());
-        version.setTextColor(0xFFB8B8C2);
-        version.setShadowLayer(px(5), 0, px(1), 0xFF000000);
-        FrameLayout.LayoutParams top = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
-        top.topMargin = px(12);
-        top.rightMargin = px(74);
-        page.addView(version, top);
         setContentView(page);
         full(false);
         new Thread(() -> {
@@ -178,7 +170,7 @@ public class MainActivity extends Activity {
     private void filled() {
         Channel last = lists.find(playing != null ? playing.key : lists.last("channel"));
         if (group.isEmpty()) group = lists.last("group");
-        if (!lists.groups.containsKey(group)) group = last != null ? last.group : lists.groups.isEmpty() ? "" : lists.groups.keySet().iterator().next();
+        if (!lists.groups.containsKey(group)) group = last != null && lists.groups.containsKey(last.group) ? last.group : lists.groups.isEmpty() ? "" : lists.groups.keySet().iterator().next();
         List<Channel> here = lists.groups.get(group);
         if (last == null && playing == null && here != null) last = here.get(0);
         boolean browsing = playing != null && !full;
@@ -432,13 +424,41 @@ public class MainActivity extends Activity {
     }
 
     private void settings() {
-        new AlertDialog.Builder(this).setTitle("Live TV " + version()).setItems(new String[] {"Playlist 1:   " + site(lists.link(0)), "Playlist 2:   " + site(lists.link(1)), "Match the TV to the picture:   " + (setting("matching", true) ? "On" : "Off"), "Hide event channels with nothing on:   " + (lists.hiding() ? "On" : "Off"), "Refresh the channels and guide"}, (d, n) -> {
-            if (n < 2) { setup(n); return; }
-            if (n == 2) { flip("matching", true); say(setting("matching", true) ? "The TV will match each channel" : "The TV will stay as it is"); return; }
-            if (n == 3) { flip("hiding", true); lists.use(lists.all); filled(); return; }
-            say("Refreshing");
-            refresh(true);
-        }).show();
+        List<String> names = new ArrayList<>();
+        List<Runnable> does = new ArrayList<>();
+        for (int n = 0; n < Lists.MOST; n++) {
+            int slot = n;
+            names.add("Playlist " + (n + 1) + ":   " + site(lists.link(n)));
+            does.add(() -> setup(slot));
+        }
+        if (lists.others(-1) > 1) {
+            names.add("Compare the suppliers…");
+            does.add(this::compare);
+            names.add("Show in the guide:   " + (lists.aside() ? "Playlist 1, the rest are backups" : "All playlists"));
+            does.add(() -> { flip("aside", false); lists.use(lists.all); filled(); });
+        }
+        names.add("Match the TV to the picture:   " + (setting("matching", true) ? "On" : "Off"));
+        does.add(() -> { flip("matching", true); say(setting("matching", true) ? "The TV will match each channel" : "The TV will stay as it is"); });
+        names.add("Hide event channels with nothing on:   " + (lists.hiding() ? "On" : "Off"));
+        does.add(() -> { flip("hiding", true); lists.use(lists.all); filled(); });
+        names.add("Refresh the channels and guide");
+        does.add(() -> { say("Refreshing"); refresh(true); });
+        new AlertDialog.Builder(this).setTitle("Live TV " + version()).setItems(names.toArray(new String[0]), (d, n) -> does.get(n).run()).show();
+    }
+
+    /** Whether the suppliers pass on the same pictures. Nothing else plays meanwhile, as each may allow only one stream. */
+    private void compare() {
+        full(false);
+        watch.stop();
+        TextView told = words(28, 0);
+        told.setPadding(px(48), px(20), px(48), px(20));
+        told.setLineSpacing(0, 1.2f);
+        told.setText("Starting…");
+        Compare work = new Compare(lists.all, words -> runOnUiThread(() -> told.setText(words)));
+        AlertDialog box = new AlertDialog.Builder(this).setTitle("Compare the suppliers").setView(told).setPositiveButton("Close", null).create();
+        box.setOnDismissListener(d -> { work.stop(); if (going && playing != null) { watch.play(playing, Playlist.copies(lists.all, playing)); watch.resume(); } });
+        box.show();
+        new Thread(work).start();
     }
 
     // ---- typing in a playlist
@@ -522,7 +542,7 @@ public class MainActivity extends Activity {
 
     private void save(int slot, String link, String login, TextView told, Button start) {
         if (link.isEmpty()) {
-            if (lists.none() || lists.link(1 - slot).isEmpty()) { told.setText("There has to be one playlist."); return; }
+            if (lists.others(slot) == 0) { told.setText("There has to be one playlist."); return; }
             lists.link(slot, "");
             closeSetup();
             reread(true);
@@ -566,7 +586,7 @@ public class MainActivity extends Activity {
         fetching = true;
         refreshed = SystemClock.elapsedRealtime();
         new Thread(() -> {
-            for (int slot = 0; slot < 2; slot++) {
+            for (int slot = 0; slot < Lists.MOST; slot++) {
                 if (lists.link(slot).isEmpty()) continue;
                 try { lists.fetch(slot, lists.link(slot)); } catch (Exception e) { Log.w("LiveTV", "playlist " + (slot + 1) + ": " + e.getClass().getSimpleName()); }
             }

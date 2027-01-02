@@ -184,4 +184,13 @@ public class WordsTest {
         assertEquals("UK | Sky Sports F1", sky.name);
         assertFalse(Names.idle(sky, true, false, 1798833600000L));
     }
+
+    private static Channel from(int list, String name) { Channel one = new Channel(); one.list = list; one.name = name; one.url = "http://x/" + list + name.hashCode(); return one; }
+
+    @Test public void comparing() {
+        List<Channel> all = new java.util.ArrayList<>(java.util.Arrays.asList(from(0, "Dave"), from(0, "BBC One HD"), from(0, "BBC One"), from(1, "BBC One"), from(1, "Dave"), from(2, "BBC One FHD"), from(2, "Dave"), from(2, "Gold")));
+        assertEquals("[bbc one, dave]", Compare.choose(all, 3).keySet().toString());
+        assertEquals(3, Compare.choose(all, 1).get("bbc one").size());
+        assertEquals("{}", Compare.choose(all.subList(0, 3), 3).toString());
+    }
 }
