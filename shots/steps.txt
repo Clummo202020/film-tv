@@ -1,0 +1,43 @@
+Failed to set property 'persist.sys.timezone' to 'Europe/London'.
+See dmesg for error reason.
+FAILED: adb shell setprop persist.sys.timezone Europe/London
+livetv.apk: 1 file pushed, 0 skipped. 101.0 MB/s (12206208 bytes in 0.115s)
+Performing Push Install
+Success
+Starting: Intent { cmp=filmandtv.live/.MainActivity }
+Now forced in to deep idle mode
+  mWakefulness=Asleep
+  mLightDeviceIdleMode=false
+  01-02 13:10:17.696 - 1000 - ACQ deviceidle_going_idle (partial)
+  01-02 13:10:17.727 - 1000 - REL deviceidle_going_idle
+  mWakefulness=Asleep
+Light state: ACTIVE, deep state: ACTIVE
+total 618608
+-rw------- 1 u0_a70 u0_a70 281181440 2027-01-02 13:17 Bargain Hunt 2027-01-02 12-55 3921.ts
+-rw------- 1 u0_a70 u0_a70   8008800 2027-01-02 13:06 ITV Racing 2027-01-02 12-45 0ca3 part 2.ts
+-rw------- 1 u0_a70 u0_a70 110552192 2027-01-02 13:09 ITV Racing 2027-01-02 12-45 0ca3 part 3.ts
+-rw------- 1 u0_a70 u0_a70   8008800 2027-01-02 13:06 ITV Racing 2027-01-02 12-45 0ca3.ts
+-rw------- 1 u0_a70 u0_a70 213792080 2027-01-02 13:17 Life in Polar Bear Town with Gordon Buchanan 2027-01-02 12-45 e73a.ts
+-rw------- 1 u0_a70 u0_a70  16758992 2027-01-02 13:09 No guide 2027-01-02 13-09 abfd.ts
+/sdcard/Movies/Live TV/: 6 files pulled, 0 skipped. 51.0 MB/s (645774096 bytes in 12.087s)
+made/Live TV/Bargain Hunt 2027-01-02 12-55 3921.ts 457.463978
+made/Live TV/ITV Racing 2027-01-02 12-45 0ca3 part 2.ts 12.870911
+made/Live TV/ITV Racing 2027-01-02 12-45 0ca3 part 3.ts 177.110911
+made/Live TV/ITV Racing 2027-01-02 12-45 0ca3.ts 12.870911
+made/Live TV/Life in Polar Bear Town with Gordon Buchanan 2027-01-02 12-45 e73a.ts 680.455933
+made/Live TV/No guide 2027-01-02 13-09 abfd.ts 26.850911
+    RTC_WAKEUP #0: Alarm{8049683 type 0 when 1798905617937 filmandtv.live}
+      tag=*walarm*:keep
+      type=0 expectedWhenElapsed=+2h43m4s96ms expectedMaxWhenElapsed=+2h43m4s96ms whenElapsed=+2h43m4s96ms maxWhenElapsed=+2h43m4s96ms when=2027-01-02 16:00:17.937
+      window=0 repeatInterval=0 count=0 flags=0x5
+      operation=PendingIntent{c223000: PendingIntentRecord{52ea039 filmandtv.live broadcastIntent}}
+Batch{ec1c67e num=3 start=21600000 end=25253703}:
+    ELAPSED_WAKEUP #2: Alarm{67017df type 2 when 21600000 com.android.providers.calendar}
+      tag=*walarm*:com.android.providers.calendar.intent.CalendarProvider2
+--
+    RTC_WAKEUP #0: Alarm{28c08b6 type 0 when 1798977405000 filmandtv.live}
+      tag=*walarm*:record
+      type=0 expectedWhenElapsed=+22h39m31s159ms expectedMaxWhenElapsed=+22h39m31s159ms whenElapsed=+22h39m31s159ms maxWhenElapsed=+22h39m31s159ms when=2027-01-03 11:56:45.000
+        TOTAL   196500   169900     3384      156   196500   615156    45710   537436
+           Java Heap:    38604                          46660
+           TOTAL PSS:   196500            TOTAL RSS:   301916       TOTAL SWAP PSS:      156

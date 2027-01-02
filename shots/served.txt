@@ -1,0 +1,403 @@
+/home/runner/work/film-tv/film-tv/fake_tv.py:18: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  t = lambda h: (datetime.datetime.utcnow() + datetime.timedelta(hours=h - 5)).strftime("%Y-%m-%d %H:%M:%S")
+2403 channels
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 58232)
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/http/server.py", line 346, in parse_request
+    raise ValueError
+ValueError
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 496, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 474, in handle_one_request
+    if not self.parse_request():
+           ~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 363, in parse_request
+    self.send_error(
+    ~~~~~~~~~~~~~~~^
+        HTTPStatus.BAD_REQUEST,
+        ^^^^^^^^^^^^^^^^^^^^^^^
+        "Bad request version (%r)" % version)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/server.py", line 526, in send_error
+    self.log_error("code %d, message %s", code, message)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/server.py", line 628, in log_error
+    self.log_message(format, *args)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/home/runner/work/film-tv/film-tv/fake_tv.py", line 31, in log_message
+    def log_message(self, *a): print(self.path, self.headers.get("User-Agent", "")[:40], flush=True)
+                                     ^^^^^^^^^
+AttributeError: 'Do' object has no attribute 'path'
+----------------------------------------
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 58240)
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/http/server.py", line 346, in parse_request
+    raise ValueError
+ValueError
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 496, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 474, in handle_one_request
+    if not self.parse_request():
+           ~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 363, in parse_request
+    self.send_error(
+    ~~~~~~~~~~~~~~~^
+        HTTPStatus.BAD_REQUEST,
+        ^^^^^^^^^^^^^^^^^^^^^^^
+        "Bad request version (%r)" % version)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/server.py", line 526, in send_error
+    self.log_error("code %d, message %s", code, message)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/server.py", line 628, in log_error
+    self.log_message(format, *args)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/home/runner/work/film-tv/film-tv/fake_tv.py", line 31, in log_message
+    def log_message(self, *a): print(self.path, self.headers.get("User-Agent", "")[:40], flush=True)
+                                     ^^^^^^^^^
+AttributeError: 'Do' object has no attribute 'path'
+----------------------------------------
+/player_api.php?username=andy&password=wrong&action=get_live_categories Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/player_api.php?username=andy&password=wrong&action=get_live_streams Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/get.php?username=andy&password=wrong&type=m3u_plus&output=ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 47394)
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 496, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 474, in handle_one_request
+    if not self.parse_request():
+           ~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 377, in parse_request
+    self.send_error(
+    ~~~~~~~~~~~~~~~^
+        HTTPStatus.BAD_REQUEST,
+        ^^^^^^^^^^^^^^^^^^^^^^^
+        "Bad request syntax (%r)" % requestline)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/server.py", line 526, in send_error
+    self.log_error("code %d, message %s", code, message)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/server.py", line 628, in log_error
+    self.log_message(format, *args)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/home/runner/work/film-tv/film-tv/fake_tv.py", line 31, in log_message
+    def log_message(self, *a): print(self.path, self.headers.get("User-Agent", "")[:40], flush=True)
+                                     ^^^^^^^^^
+AttributeError: 'Do' object has no attribute 'path'
+----------------------------------------
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 47402)
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/http/server.py", line 346, in parse_request
+    raise ValueError
+ValueError
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 496, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 474, in handle_one_request
+    if not self.parse_request():
+           ~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 363, in parse_request
+    self.send_error(
+    ~~~~~~~~~~~~~~~^
+        HTTPStatus.BAD_REQUEST,
+        ^^^^^^^^^^^^^^^^^^^^^^^
+        "Bad request version (%r)" % version)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/server.py", line 526, in send_error
+    self.log_error("code %d, message %s", code, message)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/server.py", line 628, in log_error
+    self.log_message(format, *args)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/home/runner/work/film-tv/film-tv/fake_tv.py", line 31, in log_message
+    def log_message(self, *a): print(self.path, self.headers.get("User-Agent", "")[:40], flush=True)
+                                     ^^^^^^^^^
+AttributeError: 'Do' object has no attribute 'path'
+----------------------------------------
+/player_api.php?username=andy&password=pass1&action=get_live_categories Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/player_api.php?username=andy&password=pass1&action=get_live_streams Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/logo/1.png Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/logo/2.png Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/logo/3.png Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/logo/5.png Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/logo/6.png Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/logo/7.png Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/andy/pass1/1.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/logo/8.png Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 47572)
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/http/server.py", line 346, in parse_request
+    raise ValueError
+ValueError
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 496, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 474, in handle_one_request
+    if not self.parse_request():
+           ~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 363, in parse_request
+    self.send_error(
+    ~~~~~~~~~~~~~~~^
+        HTTPStatus.BAD_REQUEST,
+        ^^^^^^^^^^^^^^^^^^^^^^^
+        "Bad request version (%r)" % version)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/server.py", line 526, in send_error
+    self.log_error("code %d, message %s", code, message)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/server.py", line 628, in log_error
+    self.log_message(format, *args)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/home/runner/work/film-tv/film-tv/fake_tv.py", line 31, in log_message
+    def log_message(self, *a): print(self.path, self.headers.get("User-Agent", "")[:40], flush=True)
+                                     ^^^^^^^^^
+AttributeError: 'Do' object has no attribute 'path'
+----------------------------------------
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 47576)
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 496, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 474, in handle_one_request
+    if not self.parse_request():
+           ~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 385, in parse_request
+    self.send_error(
+    ~~~~~~~~~~~~~~~^
+        HTTPStatus.BAD_REQUEST,
+        ^^^^^^^^^^^^^^^^^^^^^^^
+        "Bad HTTP/0.9 request type (%r)" % command)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/server.py", line 526, in send_error
+    self.log_error("code %d, message %s", code, message)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/server.py", line 628, in log_error
+    self.log_message(format, *args)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/home/runner/work/film-tv/film-tv/fake_tv.py", line 31, in log_message
+    def log_message(self, *a): print(self.path, self.headers.get("User-Agent", "")[:40], flush=True)
+                                     ^^^^^^^^^
+AttributeError: 'Do' object has no attribute 'path'
+----------------------------------------
+/player_api.php?username=bob&password=pass1&action=get_live_categories Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/player_api.php?username=bob&password=pass1&action=get_live_streams Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 39218)
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/http/server.py", line 346, in parse_request
+    raise ValueError
+ValueError
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 496, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 474, in handle_one_request
+    if not self.parse_request():
+           ~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 363, in parse_request
+    self.send_error(
+    ~~~~~~~~~~~~~~~^
+        HTTPStatus.BAD_REQUEST,
+        ^^^^^^^^^^^^^^^^^^^^^^^
+        "Bad request version (%r)" % version)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/server.py", line 526, in send_error
+    self.log_error("code %d, message %s", code, message)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/server.py", line 628, in log_error
+    self.log_message(format, *args)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/home/runner/work/film-tv/film-tv/fake_tv.py", line 31, in log_message
+    def log_message(self, *a): print(self.path, self.headers.get("User-Agent", "")[:40], flush=True)
+                                     ^^^^^^^^^
+AttributeError: 'Do' object has no attribute 'path'
+----------------------------------------
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 39228)
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/http/server.py", line 346, in parse_request
+    raise ValueError
+ValueError
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 496, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 474, in handle_one_request
+    if not self.parse_request():
+           ~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 363, in parse_request
+    self.send_error(
+    ~~~~~~~~~~~~~~~^
+        HTTPStatus.BAD_REQUEST,
+        ^^^^^^^^^^^^^^^^^^^^^^^
+        "Bad request version (%r)" % version)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/server.py", line 526, in send_error
+    self.log_error("code %d, message %s", code, message)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/server.py", line 628, in log_error
+    self.log_message(format, *args)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/home/runner/work/film-tv/film-tv/fake_tv.py", line 31, in log_message
+    def log_message(self, *a): print(self.path, self.headers.get("User-Agent", "")[:40], flush=True)
+                                     ^^^^^^^^^
+AttributeError: 'Do' object has no attribute 'path'
+----------------------------------------
+/player_api.php?username=cat&password=pass1&action=get_live_categories Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/player_api.php?username=cat&password=pass1&action=get_live_streams Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/logo/10.png Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/logo/11.png Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/logo/12.png Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/logo/13.png Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/andy/pass1/10.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/andy/pass1/19.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/bob/pass1/19.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/andy/pass1/19.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/andy/pass1/20.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/andy/pass1/21.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/andy/pass1/22.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/andy/pass1/23.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/andy/pass1/24.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/andy/pass1/24.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/bob/pass1/23.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/andy/pass1/24.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/andy/pass1/24.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/cat/pass1/24.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/andy/pass1/24.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/andy/pass1/24.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/cat/pass1/24.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/andy/pass1/24.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/cat/pass1/20.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/andy/pass1/23.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/andy/pass1/22.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/bob/pass1/23.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/bob/pass1/21.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/andy/pass1/22.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/bob/pass1/19.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/andy/pass1/22.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/andy/pass1/22.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+/live/andy/pass1/22.ts Dalvik/2.1.0 (Linux; U; Android 11; AOSP
+[aost#0:2/copy @ 0x560830060080] Error submitting a packet to the muxer: Broken pipe
+    Last message repeated 1 times
+[out#0/mpegts @ 0x56082fed3fc0] Error muxing a packet
+[out#0/mpegts @ 0x56082fed3fc0] Task finished with error code: -32 (Broken pipe)
+[out#0/mpegts @ 0x56082fed3fc0] Terminating thread with return code -32 (Broken pipe)
+[aost#0:1/copy @ 0x55ad139ef700] Error submitting a packet to the muxer: Broken pipe
+    Last message repeated 1 times
+[out#0/mpegts @ 0x55ad138b4880] Error muxing a packet
+[out#0/mpegts @ 0x55ad138b4880] Task finished with error code: -32 (Broken pipe)
+[out#0/mpegts @ 0x55ad138b4880] Terminating thread with return code -32 (Broken pipe)
+[out#0/mpegts @ 0x56082fed3fc0] Error writing trailer: Broken pipe
+[out#0/mpegts @ 0x56082fed3fc0] Error closing file: Broken pipe
+[out#0/mpegts @ 0x55ad138b4880] Error writing trailer: Broken pipe
+[out#0/mpegts @ 0x55ad138b4880] Error closing file: Broken pipe
+[aost#0:2/copy @ 0x560943a24080] Error submitting a packet to the muxer: Broken pipe
+    Last message repeated 1 times
+[out#0/mpegts @ 0x560943897fc0] Error muxing a packet
+[out#0/mpegts @ 0x560943897fc0] Task finished with error code: -32 (Broken pipe)
+[out#0/mpegts @ 0x560943897fc0] Terminating thread with return code -32 (Broken pipe)
+[out#0/mpegts @ 0x560943897fc0] Error writing trailer: Broken pipe
+[out#0/mpegts @ 0x560943897fc0] Error closing file: Broken pipe
