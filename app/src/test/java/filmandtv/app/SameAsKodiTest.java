@@ -262,5 +262,9 @@ public class SameAsKodiTest {
         assertEquals(null, NewSeasons.next("7", show, done, 2));  // it is on the drive already
         assertEquals("Season 3, no date yet", NewSeasons.next("7", show, all, 0).when(java.time.LocalDate.parse("2027-02-01")));
         assertEquals(null, NewSeasons.next("7", show, new ArrayList<>(), 0));
+        java.time.LocalDate now = java.time.LocalDate.parse("2027-01-02"), later = java.time.LocalDate.parse("2027-01-07");
+        JSONObject ended = new JSONObject("{\"title\":\"Y\",\"status\":\"Ended\",\"seasons\":[[1,\"2020-01-01\",2]]}"), going = new JSONObject("{\"title\":\"Z\",\"seasons\":[[1,\"2020-01-01\",2]]}");
+        assertEquals("1 0 3 4 2 5 4", NewSeasons.group("7", show, done, now) + " " + NewSeasons.group("7", show, done, later) + " " + NewSeasons.group("7", show, part, now) + " " + NewSeasons.group("8", ended, done, now)
+                + " " + NewSeasons.group("9", going, done, now) + " " + NewSeasons.group("9", null, done, now) + " " + NewSeasons.group("9", new JSONObject("{\"status\":\"Ended\"}"), done, now));
     }
 }

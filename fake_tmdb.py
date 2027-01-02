@@ -64,6 +64,9 @@ class H(BaseHTTPRequestHandler):
         elif p == "/v3.2/tv/77": r = {"showbackground": [{"url": "http://10.0.2.2:8000/pic/f6.jpg", "season": "2", "likes": "4"}]} if self.headers.get("client-key") == "fk" else {}
         elif p.startswith("/pic/"):
             b = open("films/" + p[5:].split("=")[0], "rb").read(); self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b); return
+        elif p in ("/tv/18", "/tv/19", "/tv/20", "/tv/21"):
+            import datetime; day = lambda n: str(datetime.date.today() + datetime.timedelta(days=n)); i = int(p[-2:])
+            r = {"id": i, "name": {18: "Tin Harbour", 19: "Grey Wharf", 20: "Low Water", 21: "Night Ferry"}[i], "status": "Ended" if i == 19 else "Returning Series", "seasons": [{"season_number": 1, "air_date": "2025-02-01", "episode_count": 6 if i == 20 else 2}] + ([{"season_number": 2, "air_date": day(-3), "episode_count": 8}] if i == 18 else [])}
         elif p in ("/tv/15", "/tv/16", "/tv/17"):
             import datetime; day = lambda n: str(datetime.date.today() + datetime.timedelta(days=n)); i = int(p[-2:])
             r = {"id": i, "name": {15: "The Long Causeway", 16: "Salt Marsh", 17: "Old Quay"}[i], "status": "Returning Series", "seasons": [{"season_number": 1, "air_date": "2025-02-01", "episode_count": 2}, {"season_number": 2, "air_date": {15: day(-2), 16: day(40), 17: "2025-11-01"}[i], "episode_count": 8}]}

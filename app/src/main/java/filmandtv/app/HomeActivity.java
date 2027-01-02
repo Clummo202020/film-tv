@@ -343,6 +343,8 @@ public class HomeActivity extends Activity {
         }
         names.add("New seasons...");
         actions.add(() -> NewSeasons.show(this));
+        names.add("Watched history...");
+        actions.add(() -> NewSeasons.history(this));
         if (Tube.get(this).hasConcerts()) {
             String[] orders = {"playlist", "artist", "shuffled"}, called = {"As in the playlist", "By artist", "Shuffled each day"};
             int now = Math.max(0, java.util.Arrays.asList(orders).indexOf(held.getString("concerts_order", "playlist")));

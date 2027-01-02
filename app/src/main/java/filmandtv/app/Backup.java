@@ -55,6 +55,7 @@ final class Backup {
         all.put("history", watched);
         File youtube = new File(context.getFilesDir(), "youtube.json");
         if (youtube.exists()) all.put("youtube", new JSONObject(new String(Library.read(youtube), StandardCharsets.UTF_8)));
+        if (Earlier.file(context).exists()) all.put("earlier", Earlier.get(context));
         for (String name : PREFERENCES) {
             JSONObject held = new JSONObject();
             for (Map.Entry<String, ?> one : context.getSharedPreferences(name, Context.MODE_PRIVATE).getAll().entrySet()) {
@@ -178,6 +179,7 @@ final class Backup {
                     try (FileOutputStream out = new FileOutputStream(new File(folder, name))) { out.write(Base64.decode(pictures.getString(name), Base64.NO_WRAP)); }
                 }
                 if (all.optJSONObject("youtube") != null) Library.write(new File(context.getFilesDir(), "youtube.json"), all.getJSONObject("youtube"));
+                if (all.optJSONObject("earlier") != null) Library.write(Earlier.file(context), all.getJSONObject("earlier"));
                 Library.write(new File(context.getFilesDir(), "library.json"), library);
                 History history = new History(context);
                 history.getWritableDatabase().delete("watch", null, null);

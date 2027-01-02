@@ -324,6 +324,9 @@ final class Library {
 
     // ---- one thing
 
+    /** What a show is called, or "". */
+    String title(String id) { return info("tv", id).optString("title"); }
+
     /** A season's poster, or the show's own. */
     String seasonPoster(String id, int season) {
         JSONObject info = info("tv", id);

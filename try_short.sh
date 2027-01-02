@@ -18,13 +18,13 @@ a logcat -c
 a shell am start -n filmandtv.app/.HomeActivity; sleep 9; shot 01
 again() { a shell am force-stop filmandtv.app; a shell am start -n filmandtv.app/.HomeActivity; sleep 7; }
 a shell "cp /sdcard/Movies/film.mkv /sdcard/Movies/12-8.mkv; cp /sdcard/Movies/film.mkv /sdcard/Movies/24-27.mkv"
-# the audio offset, later and earlier, as measured against the pictures
-again; key DPAD_CENTER 2; key DPAD_UP 2; key DPAD_UP 2; key DPAD_UP 2; key DPAD_UP 2; key DPAD_RIGHT 2; key DPAD_CENTER 16; shot 20; hold DPAD_CENTER 2; for n in 1 2 3 4; do key DPAD_DOWN 0; done; key DPAD_CENTER 8; shot 21
-key DPAD_CENTER 1; for n in 1 2 3; do key DPAD_RIGHT 0; done; shot 22; key DPAD_CENTER 1; for n in 1 2 3 4 5 6 7 8; do key DPAD_RIGHT 0; done; shot 23
-key BACK 1; shot 24; key BACK 8; shot 25
-key DPAD_CENTER 1; for n in 1 2 3; do key DPAD_RIGHT 0; done; key DPAD_CENTER 1; for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do key DPAD_LEFT 0; done; key BACK 0; key BACK 8; shot 26
-key DPAD_RIGHT 9; shot 27; key BACK 3; key DPAD_CENTER 3; shot 28; key DPAD_CENTER 8; shot 29
-hold DPAD_CENTER 2; for n in 1 2 3 4; do key DPAD_DOWN 0; done; key DPAD_CENTER 8; shot 30; key DPAD_CENTER 1; for n in 1 2 3; do key DPAD_RIGHT 0; done; key DPAD_CENTER 1; shot 31
+# the history of another add-on, found in a backup of Kodi's folders
+B="/sdcard/Kodi backup/.kodi/userdata/addon_data/plugin.video.x/databases"; a shell "mkdir -p '$B' '/sdcard/Other'"; a push new/watched.db "$B/watched.db"; a shell "echo x > /sdcard/Other/watched.db"
+S() { key DPAD_CENTER 2; for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24; do key DPAD_UP 0; done; sleep 1; for n in $(seq 1 $1); do key DPAD_DOWN 1; done; }
+again; key DPAD_CENTER 2; key DPAD_UP 2; key DPAD_LEFT 2; S 8; shot 20; key DPAD_CENTER 3; shot 21
+for n in 1 2 3 4 5 6 7; do key DPAD_DOWN 0; done; key DPAD_CENTER 8; shot 22; key DPAD_RIGHT 1; key DPAD_RIGHT 1; key DPAD_CENTER 2; shot 23; sleep 30; shot 24
+key DPAD_CENTER 2; shot 25; key DPAD_CENTER 2; shot 26; key DPAD_CENTER 2; shot 27; key BACK 2
+again; sleep 4; shot 28; key DPAD_CENTER 2; key DPAD_UP 2; key DPAD_LEFT 2; S 8; key DPAD_CENTER 3; shot 29; key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_CENTER 2; shot 30
 } 2>&1 | tee shots/steps.txt
 timeout 30 adb logcat -d -s FilmTV AndroidRuntime > shots/log.txt
 kill %1

@@ -39,3 +39,11 @@ row = lambda key, show, s, e, w, p, u: dict(key=key, show=show, season=s, episod
 json.dump(dict(made=1, tmdb_key="k", tmdb_base="http://10.0.2.2:8000", trakt_base="http://10.0.2.2:8000", fanart_base="http://10.0.2.2:8000", skip_base="http://10.0.2.2:8000", os_base="http://10.0.2.2:8000", os_key="ok", os_user="andy", tube_base="http://10.0.2.2:8000", youtube_key="y", concerts_list="PLDEMO12345", concerts_order="artist", channels_owner="", trakt_key="t", fanart_key="fk", files=files, details=details, seasons=seasons, hide_watched=True, next_new_shows=True, next_hidden={},
     sections=[["/old/tv/", "TV Shows", False], [LIB + "New TV/", "TV Shows", False], [LIB + "New Movies/", "Movies", False], ["/again/tv/", "Watch Again - TV", True], ["/again/films/", "Watch Again - Movies", True]],
     history=[row("tv:11:1:%d" % e, "11", 1, e, 1, 0, 1000 + e) for e in (1, 2, 3)] + [row("tv:12:1:1", "12", 1, 1, 0, 690, 2000), row("movie:23", "", 0, 0, 1, 0, 5)] + [row("tv:%d:1:%d" % (i, e), str(i), 1, e, 1, 0, 900 + e) for i in (15, 16, 17) for e in (1, 2)]), open("filmandtv-copy.json", "w"))
+
+# what another add-on in Kodi kept, in a backup of its folders
+import sqlite3
+db = sqlite3.connect("new/watched.db"); db.execute("pragma journal_mode=wal")
+db.execute("CREATE TABLE watched (db_type text not null, media_id text not null, season integer, episode integer, last_played text, title text, unique (db_type, media_id, season, episode))")
+for i, t in [(18, "Tin Harbour"), (19, "Grey Wharf"), (20, "Low Water"), (21, "Night Ferry")] + [(5000 + n, "Old Show %d" % n) for n in range(300)]:
+    for e in (1, 2): db.execute("insert into watched values ('episode', ?, 1, ?, '2026-12-15 17:10:05', ?)", (str(i), e, t))
+db.execute("insert into watched values ('movie', '77', '', '', '2026-12-15 17:10:05', 'The Long Patrol')"); db.commit(); db.close()
