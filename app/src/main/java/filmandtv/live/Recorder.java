@@ -164,7 +164,8 @@ public final class Recorder extends Service {
             Set<String> had = new HashSet<>();
             for (Channel each : but) had.add(each.key);
             Set<String> ids = Guide.get(Recorder.this).alike(of);
-            for (Channel each : channels) if (!each.id.isEmpty() && !each.id.equals(of.guide) && ids.contains(each.id) && !had.contains(each.key)) found.add(each);
+            for (Channel each : channels) if (!each.id.isEmpty() && !each.slot && (each.id.equals(of.guide) || ids.contains(each.id)) && !had.contains(each.key)) found.add(each);
+            found.sort(java.util.Comparator.comparing(each -> !each.id.equals(of.guide)));  // the same channel by another name first
             return found;
         }
 

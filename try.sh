@@ -34,10 +34,10 @@ key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_CENTER 8; shot 70; key MEDIA_RECORD 9
 hold DPAD_CENTER 2; shot 72; key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_DOWN 1; shot 73; key DPAD_CENTER 2; shot 74; key DPAD_CENTER 5; shot 75
 key DPAD_CENTER 3; key DPAD_RIGHT 1; shot 76; sleep 20; key MENU 2; key DPAD_CENTER 2; shot 77; key DPAD_CENTER 2; shot 78; key DPAD_CENTER 5; shot 79; key DPAD_RIGHT 4; shot 80; sleep 30; shot 81; key BACK 4
 key DPAD_RIGHT 1; key DPAD_RIGHT 1; key DPAD_CENTER 4; shot 82; key MENU 2; key DPAD_CENTER 2; shot 83; key DPAD_DOWN 1; key DPAD_CENTER 2; shot 84; key BACK 1
-# one whose stream stops
-key BACK 3; key DPAD_LEFT 2; key DPAD_UP 2; key DPAD_CENTER 3; for n in 1 2 3 4 5; do key DPAD_DOWN 1; done; sleep 2; shot 85; key MEDIA_RECORD 2; shot 86; sleep 75
+# one whose stream keeps stopping, and one that has none
+key BACK 3; key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_DOWN 2; key MEDIA_RECORD 2; key DPAD_DOWN 2; key MEDIA_RECORD 3; shot 85; key DPAD_UP 1; key DPAD_UP 1; sleep 190; shot 86
 # from standby
-key MENU 2; key DPAD_CENTER 2; for n in 1 2 3 4 5 6 7; do key DPAD_DOWN 0; done; sleep 1; shot 87; key DPAD_CENTER 3; shot 88; key SLEEP 2; a shell dumpsys deviceidle force-idle; a shell dumpsys power | grep -E "mWakefulness=|deviceidle|mLightDeviceIdle"; sleep 330; a shell dumpsys power | grep -E "mWakefulness="; key WAKEUP 4; a shell dumpsys deviceidle unforce; shot 89; key BACK 1; key MENU 2; key DPAD_CENTER 2; shot 90; key DPAD_CENTER 2; key DPAD_CENTER 6; shot 91; key BACK 3
+key MENU 2; key DPAD_CENTER 2; for n in 1 2 3 4 5 6 7; do key DPAD_DOWN 0; done; sleep 1; shot 87; key DPAD_CENTER 3; shot 88; key SLEEP 2; a shell dumpsys deviceidle force-idle; a shell dumpsys power | grep -E "mWakefulness=|deviceidle|mLightDeviceIdle"; sleep 330; a shell dumpsys power | grep -E "mWakefulness="; key WAKEUP 4; a shell dumpsys deviceidle unforce; shot 89; key BACK 1; key MENU 2; key DPAD_CENTER 2; shot 90; key BACK 1; shot 92; key MENU 2; key DPAD_CENTER 2; key DPAD_DOWN 1; key DPAD_CENTER 2; shot 91; key DPAD_CENTER 3; shot 93; sleep 4; key DPAD_RIGHT 0; key DPAD_RIGHT 0; key DPAD_RIGHT 2; shot 94; key DPAD_CENTER 1; shot 95; key DPAD_CENTER 4; key BACK 3; key MENU 2; key DPAD_CENTER 2; key DPAD_DOWN 1; key DPAD_CENTER 2; shot 96; key BACK 1
 a shell "ls -l '/sdcard/Movies/Live TV'"; mkdir -p made; a pull "/sdcard/Movies/Live TV" made/; for f in made/*/*.ts; do echo "$f $(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f")"; done; a shell dumpsys alarm | grep -A3 "filmandtv.live" | head -12
 a shell dumpsys meminfo filmandtv.live | grep -E "TOTAL|Java Heap"
 } 2>&1 | tee shots/steps.txt
