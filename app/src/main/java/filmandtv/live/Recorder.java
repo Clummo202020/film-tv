@@ -158,15 +158,16 @@ public final class Recorder extends Service {
         }
 
         private boolean busy;
+        private String from = "", kept = "";  // the stream that is coming, and the one that the last part was from
 
-        /** The next stream from this one on that no recording's supplier sends, and where there is a choice not the one that is being watched. -1 if there is none. */
-        private int claim(List<Channel> all, int from) {
+        /** The next stream from this one on that hasn't failed and that no recording's supplier sends, or -1. Watched is whether it can be from the supplier that is being watched. */
+        private int claim(List<Channel> all, int first, Set<Integer> failed, boolean watched) {
             synchronized (jobs) {
                 Set<String> used = suppliers();
-                for (boolean kind : new boolean[] {true, false}) for (int n = 0; n < all.size(); n++) {
-                    int which = (from + n) % all.size();
+                for (int n = 0; n < all.size(); n++) {
+                    int which = (first + n) % all.size();
                     String theirs = Clash.supplier(all.get(which).url);
-                    if (used.contains(theirs) || kind && theirs.equals(Watch.supplier)) continue;
+                    if (failed.contains(which) || used.contains(theirs) || !watched && theirs.equals(Watch.supplier)) continue;
                     supplier = theirs;
                     return which;
                 }
@@ -188,33 +189,36 @@ public final class Recorder extends Service {
         private void work(Store store) {
             List<Channel> all = streams();
             if (all.isEmpty()) { of.note = "The channel has gone from the playlist"; return; }
-            int at = 0, tries = 0, round = 0;
+            int at = 0, tries = 0;
             boolean asked = false;
+            Set<Integer> failed = new HashSet<>();  // the streams that have been given up on, for now
             while (!over()) {
-                int free = claim(all, at);
-                if (free < 0) { busy = true; pause(3000); continue; }  // others are recording from all of them: wait for one to finish
+                int free = claim(all, at, failed, false);
+                if (free < 0 && !asked) { asked = true; all.addAll(elsewhere(all)); continue; }
+                if (free < 0) free = claim(all, at, failed, true);  // only now from the supplier that is being watched
+                if (free < 0) {  // none will do, or others are recording from all of them: wait, and go round again
+                    busy = failed.isEmpty();
+                    failed.clear();
+                    asked = busy;
+                    pause(busy ? 3000 : 10000);
+                    continue;
+                }
+                if (free != at) tries = 0;
                 at = free;
                 Channel one = all.get(at);
                 long had = of.bytes();
                 String why;
+                from = one.key;
                 try { why = take(one, store); } catch (IOException | RuntimeException e) { why = e.getMessage() == null || !e.getMessage().startsWith("answer") ? e.getClass().getSimpleName() : e.getMessage(); }
                 shut(store);
                 supplier = "";
                 if (over()) break;
                 long got = of.bytes() - had;
-                if (got > 20_000_000) { tries = 0; round = 0; }  // it was working
+                if (got > 20_000_000) { tries = 0; failed.clear(); asked = false; }  // it was working
                 tries++;
                 Log.i("LiveTV", "recording " + of.title + ": stream " + (at + 1) + " of " + all.size() + " (playlist " + (one.list + 1) + ") " + why + " after " + got / 1000 + " kB");
-                if (tries > (why.endsWith("404") || why.endsWith("410") ? 1 : 3) || why.startsWith("too slow")) {
-                    tries = 0;
-                    if (++at >= all.size()) {
-                        at = 0;
-                        if (!asked) { asked = true; List<Channel> more = elsewhere(all); if (!more.isEmpty()) { at = all.size(); all.addAll(more); } }
-                        if (at == 0) round++;
-                    }
-                    if (all.size() > 1) of.swaps++;
-                }
-                pause(round > 0 && at == 0 ? 10000 : tries == 0 ? 300 : 1000L * tries);
+                if (tries > (why.endsWith("404") || why.endsWith("410") || got > 0 ? 1 : 3) || why.startsWith("too slow")) { tries = 0; failed.add(at); }
+                pause(tries == 0 ? 300 : 1000L * tries);
             }
             if (!stop && of.parts.isEmpty() && of.note.isEmpty() && !full) { of.note = busy ? "No supplier was free" : "None of the streams worked"; }
         }
@@ -231,6 +235,8 @@ public final class Recorder extends Service {
             part = new Recording.Part();
             part.file = file.getPath();
             begun = System.currentTimeMillis();
+            if (!kept.isEmpty() && !kept.equals(from)) of.swaps++;
+            kept = from;
         }
 
         private void keep(byte[] some, int count, Store store) throws IOException {

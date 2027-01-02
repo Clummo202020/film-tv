@@ -93,6 +93,7 @@ final class GuideView extends View {
 
     void tick() {
         if (from < half(System.currentTimeMillis())) now();
+        anchor = Math.max(anchor, System.currentTimeMillis());  // what is chosen may have finished
         invalidate();
     }
 
@@ -105,6 +106,7 @@ final class GuideView extends View {
 
     /** False when there is nowhere further to go that way. */
     boolean key(int code) {
+        anchor = Math.max(anchor, System.currentTimeMillis());
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_UP:
                 move(-1);
