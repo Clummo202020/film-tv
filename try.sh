@@ -30,7 +30,7 @@ another() { key MENU 2; key DPAD_DOWN 1; for n in $(seq 1 $1); do key DPAD_DOWN 
 another 1 bob; another 2 cat; shot 61; key MENU 2; shot 62; if [ ! -f quick ]; then for n in 1 2 3 4; do key DPAD_DOWN 1; done; key DPAD_CENTER 20; shot 63; sleep 140; shot 64; key BACK 6; else key BACK 1; fi
 key MENU 2; for n in 1 2 3 4 5; do key DPAD_DOWN 1; done; shot 66; key DPAD_CENTER 3; key DPAD_LEFT 2; shot 67
 # recording: what is on, with the button on the remote, and from the guide every time it is on
-key DPAD_UP 0; for n in 1 2 3 4; do key DPAD_UP 0; done; key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_CENTER 8; shot 70; key MEDIA_RECORD 9; shot 71
+key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_CENTER 8; shot 70; key MEDIA_RECORD 9; shot 71
 hold DPAD_CENTER 2; shot 72; key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_DOWN 1; shot 73; key DPAD_CENTER 2; shot 74; key DPAD_CENTER 5; shot 75
 key DPAD_CENTER 3; key DPAD_RIGHT 1; shot 76; sleep 20; key MENU 2; key DPAD_CENTER 2; shot 77; key DPAD_CENTER 2; shot 78; key DPAD_CENTER 5; shot 79; key DPAD_RIGHT 4; shot 80; sleep 30; shot 81; key BACK 4
 key DPAD_RIGHT 1; key DPAD_RIGHT 1; key DPAD_CENTER 4; shot 82; key MENU 2; key DPAD_CENTER 2; shot 83; key DPAD_DOWN 1; key DPAD_CENTER 2; shot 84; key BACK 1

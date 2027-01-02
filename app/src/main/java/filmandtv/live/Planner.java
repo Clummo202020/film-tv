@@ -117,7 +117,10 @@ public final class Planner extends BroadcastReceiver {
     /** Sets the clock that wakes the box. */
     static void arm(Context context) {
         long now = System.currentTimeMillis(), next = Long.MAX_VALUE;
-        for (Recording one : Store.get(context).all()) if (one.state == Recording.PLANNED && one.until() > now) next = Math.min(next, Math.max(now + 1000, one.from() - EARLY));
+        for (Recording one : Store.get(context).all()) if (one.state == Recording.PLANNED && one.until() > now) {
+            long at = one.from() - EARLY;
+            next = Math.min(next, at > now ? at : one.from() > now ? one.from() + 2000 : now + 30000);  // the recorder is up by then, and this is only to be sure
+        }
         AlarmManager clock = context.getSystemService(AlarmManager.class);
         PendingIntent wake = intent(context, "record"), keep = intent(context, "keep");
         if (next == Long.MAX_VALUE) clock.cancel(wake);

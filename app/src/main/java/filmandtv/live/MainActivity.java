@@ -605,13 +605,13 @@ public class MainActivity extends Activity {
     private void settings() {
         List<String> names = new ArrayList<>();
         List<Runnable> does = new ArrayList<>();
+        names.add("Recordings…");
+        does.add(this::recordings);
         for (int n = 0; n < Lists.MOST; n++) {
             int slot = n;
             names.add("Playlist " + (n + 1) + ":   " + site(lists.link(n)));
             does.add(() -> setup(slot));
         }
-        names.add("Recordings…");
-        does.add(this::recordings);
         if (lists.others(-1) > 1) {
             names.add("Compare the suppliers…");
             does.add(this::compare);
