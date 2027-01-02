@@ -233,4 +233,29 @@ public class WordsTest {
         one.state = Recording.FAILED;
         assertEquals("Nothing was recorded", one.trouble());
     }
+
+    private static Recording plan(String title, int from, int until) {
+        Recording one = new Recording();
+        one.id = one.title = title; one.start = from * 60000L; one.stop = until * 60000L; one.before = 120000; one.after = 600000;
+        return one;
+    }
+
+    @Test public void clashes() {
+        assertEquals("x.com:80/me", Clash.supplier("http://x.com:80/live/me/pass/12.ts"));
+        assertEquals("x.com:80/me", Clash.supplier("http://x.com:80/me/pass/12"));
+        assertEquals("y.com", Clash.supplier("https://y.com/some/list.m3u8"));
+        Recording a = plan("a", 100, 160), b = plan("b", 160, 200), c = plan("c", 130, 190), d = plan("d", 150, 170);
+        assertEquals(0, Clash.settle(java.util.Arrays.asList(a, b), 2, 0).size());
+        assertEquals(600000, a.after);
+        assertEquals(0, Clash.settle(java.util.Arrays.asList(a, b), 1, 0).size());  // one after the other: only the extra minutes go
+        assertTrue(a.until() <= b.from() && a.until() >= a.stop && b.from() <= b.start);
+        List<Recording> over = Clash.settle(java.util.Arrays.asList(a, b, c), 1, 0);
+        assertEquals(1, over.size());
+        assertEquals("c", over.get(0).title);
+        assertEquals(0, Clash.settle(java.util.Arrays.asList(a, b, c), 2, 0).size());
+        assertEquals("d", Clash.settle(java.util.Arrays.asList(a, b, c, d), 2, 0).get(0).title);
+        assertEquals(0, Clash.settle(java.util.Arrays.asList(a, b, c, d), 3, 0).size());
+        d.state = Recording.GOING;
+        assertEquals("c", Clash.settle(java.util.Arrays.asList(a, b, c, d), 2, 0).get(0).title);
+    }
 }

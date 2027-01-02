@@ -110,8 +110,21 @@ public final class Planner extends BroadcastReceiver {
             store.plans(plans);
             Log.i("LiveTV", "planned " + plans.size() + " from " + series.size() + " series");
         }
+        settle(context);
         if (Recorder.due(context)) Recorder.start(context);
         arm(context);
+    }
+
+    /** How many can be recorded at once. Slow. */
+    static int suppliers(Context context) { return Math.max(1, Clash.suppliers(new Lists(context).kept()).size()); }
+
+    /** Marks the recordings that there is no supplier left for, and cuts extra minutes where that is enough. Slow. */
+    static synchronized List<Recording> settle(Context context) {
+        Store store = Store.get(context);
+        List<Recording> all = store.all(), over = Clash.settle(all, suppliers(context), System.currentTimeMillis());
+        for (Recording one : all) one.over = over.contains(one);
+        store.save();
+        return over;
     }
 
     /** Sets the clock that wakes the box. */

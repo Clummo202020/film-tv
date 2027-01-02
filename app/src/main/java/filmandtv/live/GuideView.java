@@ -192,7 +192,7 @@ final class GuideView extends View {
         }
         if (what.live && what.on(now)) x = look.live(on, x + 20, 64);
         Recording taken = store.of(one.id, what);
-        if (taken != null) look.rec(on, x + 78, 64, taken.state == Recording.GOING);
+        if (taken != null && taken.key.equals(one.key)) look.rec(on, x + 78, 64, taken.state == Recording.GOING);
         String[] words = Words.split(what.title);
         Look.write(on, words[0], 72, 126, 1100, title);
         String about = words[1].isEmpty() ? what.sub : words[1];
@@ -266,6 +266,7 @@ final class GuideView extends View {
             Programme what = (Programme) each[0];
             float a = (float) each[1] + 20, b = Math.min(1905, (float) each[2] - 14);
             Recording taken = what.stop > now ? store.of(one.id, what) : null;
+            if (taken != null && !taken.key.equals(one.key)) taken = null;  // another stream of the same channel
             if (taken != null && b - a > 30) b = look.rec(on, b, middle, taken.state == Recording.GOING) - 12;
             if (b - a < 70) continue;
             if (what.live) { look.dot(on, a + 5, middle, 5.5f, what.stop <= now ? 0x80F0364E : Look.RED); a += 22; }

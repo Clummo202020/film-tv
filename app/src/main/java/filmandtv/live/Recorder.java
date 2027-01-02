@@ -52,7 +52,8 @@ public final class Recorder extends Service {
 
     static boolean working(String id) { synchronized (jobs) { return jobs.containsKey(id); } }
 
-    private static Set<Integer> suppliers() { Set<Integer> used = new HashSet<>(); synchronized (jobs) { for (Job each : jobs.values()) used.add(each.list); } return used; }
+    /** Those that recordings are using now. */
+    static Set<String> suppliers() { Set<String> used = new HashSet<>(); synchronized (jobs) { for (Job each : jobs.values()) if (!each.supplier.isEmpty()) used.add(each.supplier); } return used; }
 
     @Override public IBinder onBind(Intent intent) { return null; }
 
@@ -114,7 +115,7 @@ public final class Recorder extends Service {
     private final class Job implements Runnable {
         final Recording of;
         volatile boolean stop;
-        volatile int list = -1;
+        volatile String supplier = "";
         private long last;  // when something last came
         private File file;
         private Recording.Part part;
@@ -151,11 +152,26 @@ public final class Recorder extends Service {
             if (one == null) for (Channel each : channels) if (!of.guide.isEmpty() && each.id.equals(of.guide)) { one = each; break; }
             if (one == null) return new ArrayList<>();
             List<Channel> all = new ArrayList<>(Playlist.copies(channels, one));
-            Set<Integer> used = suppliers();
-            if (Watch.list >= 0) used.add(Watch.list);
             Set<String> poor = getSharedPreferences("streams", MODE_PRIVATE).getStringSet("poor", new HashSet<>());
-            all.sort(java.util.Comparator.comparing((Channel each) -> poor.contains(each.key)).thenComparing(each -> used.contains(each.list)).thenComparing(each -> each.list == 0));
+            all.sort(java.util.Comparator.comparing((Channel each) -> poor.contains(each.key)).thenComparing(each -> each.list == 0));
             return all;
+        }
+
+        private boolean busy;
+
+        /** The next stream from this one on that no recording's supplier sends, and where there is a choice not the one that is being watched. -1 if there is none. */
+        private int claim(List<Channel> all, int from) {
+            synchronized (jobs) {
+                Set<String> used = suppliers();
+                for (boolean kind : new boolean[] {true, false}) for (int n = 0; n < all.size(); n++) {
+                    int which = (from + n) % all.size();
+                    String theirs = Clash.supplier(all.get(which).url);
+                    if (used.contains(theirs) || kind && theirs.equals(Watch.supplier)) continue;
+                    supplier = theirs;
+                    return which;
+                }
+            }
+            return -1;
         }
 
         /** Other channels with the same thing on. */
@@ -175,12 +191,15 @@ public final class Recorder extends Service {
             int at = 0, tries = 0, round = 0;
             boolean asked = false;
             while (!over()) {
+                int free = claim(all, at);
+                if (free < 0) { busy = true; pause(3000); continue; }  // others are recording from all of them: wait for one to finish
+                at = free;
                 Channel one = all.get(at);
-                list = one.list;
                 long had = of.bytes();
                 String why;
                 try { why = take(one, store); } catch (IOException | RuntimeException e) { why = e.getMessage() == null || !e.getMessage().startsWith("answer") ? e.getClass().getSimpleName() : e.getMessage(); }
                 shut(store);
+                supplier = "";
                 if (over()) break;
                 long got = of.bytes() - had;
                 if (got > 20_000_000) { tries = 0; round = 0; }  // it was working
@@ -197,7 +216,7 @@ public final class Recorder extends Service {
                 }
                 pause(round > 0 && at == 0 ? 10000 : tries == 0 ? 300 : 1000L * tries);
             }
-            if (!stop && of.parts.isEmpty() && of.note.isEmpty() && !full) { of.note = "None of the streams worked"; }
+            if (!stop && of.parts.isEmpty() && of.note.isEmpty() && !full) { of.note = busy ? "No supplier was free" : "None of the streams worked"; }
         }
 
         private void pause(long time) { for (long until = System.currentTimeMillis() + time; System.currentTimeMillis() < until && !over(); ) try { Thread.sleep(200); } catch (InterruptedException e) { return; } }

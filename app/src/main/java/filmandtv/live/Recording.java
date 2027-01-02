@@ -16,7 +16,7 @@ final class Recording {
     String id = "", title = "", sub = "", text = "", channel = "", key = "", guide = "", logo = "", series = "", note = "";  // series is the title that it is recorded for
     long start, stop, before, after, began, ended, missing, position;
     int state, swaps;
-    boolean live, test, seen;
+    boolean live, test, seen, over;  // over: there is no supplier left for it
     final List<Part> parts = new ArrayList<>();
 
     long from() { return start - before; }
@@ -39,7 +39,7 @@ final class Recording {
         synchronized (parts) { for (Part one : parts) files.put(new JSONObject().put("file", one.file).put("length", one.length).put("bytes", one.bytes)); }
         return new JSONObject().put("id", id).put("title", title).put("sub", sub).put("text", text).put("channel", channel).put("key", key).put("guide", guide).put("logo", logo).put("series", series).put("note", note)
                 .put("start", start).put("stop", stop).put("before", before).put("after", after).put("began", began).put("ended", ended).put("missing", missing).put("position", position)
-                .put("state", state).put("swaps", swaps).put("live", live).put("test", test).put("seen", seen).put("parts", files);
+                .put("state", state).put("swaps", swaps).put("live", live).put("test", test).put("seen", seen).put("over", over).put("parts", files);
     }
 
     static Recording of(JSONObject from) {
@@ -48,7 +48,7 @@ final class Recording {
         one.guide = from.optString("guide"); one.logo = from.optString("logo"); one.series = from.optString("series"); one.note = from.optString("note");
         one.start = from.optLong("start"); one.stop = from.optLong("stop"); one.before = from.optLong("before"); one.after = from.optLong("after"); one.began = from.optLong("began"); one.ended = from.optLong("ended");
         one.missing = from.optLong("missing"); one.position = from.optLong("position"); one.state = from.optInt("state"); one.swaps = from.optInt("swaps");
-        one.live = from.optBoolean("live"); one.test = from.optBoolean("test"); one.seen = from.optBoolean("seen");
+        one.live = from.optBoolean("live"); one.test = from.optBoolean("test"); one.seen = from.optBoolean("seen"); one.over = from.optBoolean("over");
         JSONArray files = from.optJSONArray("parts");
         for (int n = 0; files != null && n < files.length(); n++) {
             Part part = new Part();

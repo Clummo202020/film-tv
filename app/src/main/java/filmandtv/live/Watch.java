@@ -44,7 +44,7 @@ import java.util.Set;
 final class Watch implements AnalyticsListener {
     interface Told { void trouble(String words); void rate(float rate); void failed(); }
 
-    static volatile int list = -1;  // the playlist that the picture is coming from now, so that a recording can use another
+    static volatile String supplier = "";  // that the picture is coming from now, so that a recording can use another
     private static final int STALLED = 10000, STUCK = 4000, START = 12000;  // without anything coming, and with plenty here but not playing
     private static final String BROKEN = "This channel isn't working right now.\nTry another one.";
     private final Context context;
@@ -74,6 +74,7 @@ final class Watch implements AnalyticsListener {
         notice = 0;
         Set<String> poor = poor();  // those found to be below 1080 come last
         if (copies.size() > 2) copies.subList(1, copies.size()).sort(java.util.Comparator.comparing(each -> poor.contains(each.key)));
+        if (taken(copies.get(0))) copies.sort(java.util.Comparator.comparing(this::taken));  // a recording keeps the supplier that it has
         at = moved = 0;
         given = false;
         stops.clear();
@@ -85,12 +86,14 @@ final class Watch implements AnalyticsListener {
         begin();
     }
 
+    private boolean taken(Channel one) { return Recorder.suppliers().contains(Clash.supplier(one.url)); }
+
     /** Coming back to the app. */
     void resume() { if (player == null && channel != null) { tries = moved = 0; begin(); } }
 
     void stop() {
         later.removeCallbacksAndMessages(null);
-        list = -1;
+        supplier = "";
         if (player != null) player.release();
         player = null;
         view.setPlayer(null);
@@ -130,13 +133,13 @@ final class Watch implements AnalyticsListener {
         later.removeCallbacksAndMessages(null);
         view.setKeepContentOnPlayerReset(false);
         if (player != null) { player.stop(); player.clearMediaItems(); }
+        supplier = "";
         channel = null;
         told.trouble("");
     }
 
     private void next(String why) {
-        at = (at + 1) % copies.size();
-        moved++;
+        do { at = (at + 1) % copies.size(); moved++; } while (moved < copies.size() && taken(copies.get(at)));
         tries = 0;
         stops.clear();
         countedAt = 0;
@@ -156,6 +159,13 @@ final class Watch implements AnalyticsListener {
         shown = false;
         stoppedAt = 0;
         later.removeCallbacksAndMessages(null);
+        if (taken(copies.get(at))) {  // playing it would break the recording
+            if (player != null) { player.stop(); player.clearMediaItems(); }
+            supplier = "";
+            told.trouble(copies.size() > 1 ? "Your suppliers are busy recording." : "The supplier is busy recording.");
+            later.postDelayed(this::begin, 5000);
+            return;
+        }
         if (player == null) {
             DefaultRenderersFactory renderers = new DefaultRenderersFactory(context).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON).setEnableDecoderFallback(true).forceEnableMediaCodecAsynchronousQueueing();
             DefaultExtractorsFactory readers = new DefaultExtractorsFactory().setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES);
@@ -168,7 +178,7 @@ final class Watch implements AnalyticsListener {
             player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon().setPreferredAudioLanguage("en").build());
             view.setPlayer(player);
         }
-        list = copies.get(at).list;
+        supplier = Clash.supplier(copies.get(at).url);
         String url = copies.get(at).url;
         MediaItem.Builder item = new MediaItem.Builder().setUri(Uri.parse(url));
         if (playlists.contains(url)) item.setMimeType(MimeTypes.APPLICATION_M3U8);

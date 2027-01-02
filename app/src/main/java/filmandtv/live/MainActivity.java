@@ -446,7 +446,7 @@ public class MainActivity extends Activity {
     private void record(Channel one, Programme what) {
         Recording taken = what == null ? store.going(one.key) : store.of(one.id, what);
         if (taken != null && taken.state == Recording.GOING) { Recorder.stop(taken); say("Recording stopped"); return; }
-        if (taken != null) { store.remove(taken); new Thread(() -> Planner.arm(this)).start(); say("It won't be recorded"); return; }
+        if (taken != null) { store.remove(taken); new Thread(() -> { Planner.settle(this); Planner.arm(this); }).start(); say("It won't be recorded"); return; }
         long now = System.currentTimeMillis();
         if (what == null) {
             String[] names = {"30 minutes", "1 hour", "2 hours", "3 hours"};
@@ -468,14 +468,49 @@ public class MainActivity extends Activity {
 
     private void begin(Recording plan) {
         if (checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(new String[] {android.Manifest.permission.WRITE_EXTERNAL_STORAGE, android.Manifest.permission.READ_EXTERNAL_STORAGE}, 1);
-        store.add(plan);
         long now = System.currentTimeMillis();
-        say(plan.from() <= now ? "Recording" : "It will be recorded");
-        new Thread(() -> { if (Recorder.due(this)) Recorder.start(this); Planner.arm(this); }).start();
+        new Thread(() -> {
+            List<Recording> all = new ArrayList<>(store.all()), others = new ArrayList<>();
+            all.add(plan);
+            List<Recording> over = Clash.settle(all, Planner.suppliers(this), now);
+            if (over.isEmpty() || !over.contains(plan) && over.stream().allMatch(r -> r.over)) { runOnUiThread(() -> taken(plan)); return; }
+            for (Recording one : all) if (one != plan && one.state <= Recording.GOING && !one.over && one.from() < plan.until() && one.until() > plan.from()) others.add(one);
+            runOnUiThread(() -> tooMany(plan, others));
+        }).start();
+    }
+
+    private void taken(Recording plan) {
+        long now = System.currentTimeMillis();
+        store.add(plan);
+        if (plan.from() > now) say("It will be recorded");
+        else {
+            boolean free = false;
+            java.util.Set<String> used = Recorder.suppliers();
+            Channel one = lists.find(plan.key);
+            if (one != null) for (Channel each : Playlist.copies(lists.all, one)) { String theirs = Clash.supplier(each.url); free |= !used.contains(theirs) && !theirs.equals(Watch.supplier); }
+            say(free || one == null || Watch.supplier.isEmpty() ? "Recording" : "Recording, from the supplier you were watching on");
+        }
+        new Thread(() -> { Planner.settle(this); if (Recorder.due(this)) Recorder.start(this); Planner.arm(this); }).start();
+    }
+
+    /** Each supplier sends one stream at a time, so something has to go. */
+    private void tooMany(Recording plan, List<Recording> others) {
+        CharSequence[] names = new CharSequence[others.size() + 1];
+        names[0] = lines("Don't record " + Words.split(plan.title)[0], "Keep the others as they are");
+        for (int n = 0; n < others.size(); n++) {
+            Recording one = others.get(n);
+            names[n + 1] = lines((one.state == Recording.GOING ? "Stop recording " : "Drop ") + Words.split(one.title)[0], one.channel + "  •  " + when(one.start) + " – " + Words.time(one.stop));
+        }
+        new AlertDialog.Builder(this).setTitle("Too many recordings at once").setItems(names, (d, n) -> {
+            if (n == 0) return;
+            Recording one = others.get(n - 1);
+            if (one.state == Recording.GOING) { Recorder.stop(one); one.after = Math.min(one.after, plan.from() - one.stop); } else store.remove(one);
+            begin(plan);  // there may still be one too many
+        }).show();
     }
 
     private void every(Channel one, Programme what, Series had) {
-        if (had != null) { store.remove(had); new Thread(() -> Planner.arm(this)).start(); say("No more will be recorded"); return; }
+        if (had != null) { store.remove(had); new Thread(() -> { Planner.settle(this); Planner.arm(this); }).start(); say("No more will be recorded"); return; }
         new AlertDialog.Builder(this).setTitle("Record every " + Words.split(what.title)[0]).setItems(new String[] {"On any channel", "Only on " + one.name}, (d, n) -> {
             Series made = new Series();
             made.title = what.title; made.key = one.key; made.channel = one.name;
@@ -485,8 +520,10 @@ public class MainActivity extends Activity {
             new Thread(() -> {
                 Planner.look(getApplicationContext());
                 int found = 0;
-                for (Recording each : store.all()) if (each.series.equals(made.title) && each.state == Recording.PLANNED) found++;
+                boolean clash = false;
+                for (Recording each : store.all()) if (each.series.equals(made.title) && each.state == Recording.PLANNED) { found++; clash |= each.over; }
                 int many = found;
+                if (clash) { runOnUiThread(() -> { say("Too many recordings at once: look for the clash here"); coming(); }); return; }
                 runOnUiThread(() -> say(many == 0 ? "It will be recorded when it's next on" : many == 1 ? "The next one will be recorded" : "The next " + many + " will be recorded"));
             }).start();
         }).show();
@@ -553,9 +590,9 @@ public class MainActivity extends Activity {
         if (plans.isEmpty()) { say("Nothing is waiting to be recorded"); return; }
         plans.sort((a, b) -> Long.compare(a.start, b.start));
         CharSequence[] names = new CharSequence[plans.size()];
-        for (int n = 0; n < names.length; n++) names[n] = lines(Words.split(plans.get(n).title)[0], plans.get(n).channel + "  •  " + when(plans.get(n).start) + (plans.get(n).series.isEmpty() ? "" : "  •  every episode"));
+        for (int n = 0; n < names.length; n++) names[n] = lines(Words.split(plans.get(n).title)[0], plans.get(n).channel + "  •  " + when(plans.get(n).start) + (plans.get(n).series.isEmpty() ? "" : "  •  every episode") + (plans.get(n).over ? "  •  Too many at once" : ""));
         new AlertDialog.Builder(this).setTitle("Coming up").setItems(names, (d, n) -> new AlertDialog.Builder(this).setTitle(plans.get(n).title).setItems(new String[] {"Don't record this one", "Back to the list"}, (x, i) -> {
-            if (i == 0) { store.remove(plans.get(n)); new Thread(() -> Planner.arm(this)).start(); }
+            if (i == 0) { store.remove(plans.get(n)); new Thread(() -> { Planner.settle(this); Planner.arm(this); }).start(); }
             coming();
         }).show()).show();
     }
@@ -565,7 +602,7 @@ public class MainActivity extends Activity {
         CharSequence[] names = new CharSequence[all.size()];
         for (int n = 0; n < names.length; n++) names[n] = lines(all.get(n).title, all.get(n).any() ? "On any channel" : "Only on " + all.get(n).channel);
         new AlertDialog.Builder(this).setTitle("Every episode").setItems(names, (d, n) -> new AlertDialog.Builder(this).setTitle(all.get(n).title).setItems(new String[] {"Stop recording every episode", "Back"}, (x, i) -> {
-            if (i == 0) { store.remove(all.get(n)); new Thread(() -> Planner.arm(this)).start(); say("No more will be recorded"); } else followed();
+            if (i == 0) { store.remove(all.get(n)); new Thread(() -> { Planner.settle(this); Planner.arm(this); }).start(); say("No more will be recorded"); } else followed();
         }).show()).show();
     }
 

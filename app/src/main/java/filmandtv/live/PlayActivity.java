@@ -49,6 +49,15 @@ public final class PlayActivity extends Activity {
     private long wanted = -1;  // where it is going to, while it is being moved
     private final long[] times = new long[100];
     private volatile int frames, measured;
+    private volatile float rate;
+
+    private List<String> labels() {
+        androidx.media3.common.Format picture = player.getVideoFormat(), sound = player.getAudioFormat();
+        int transfer = picture == null || picture.colorInfo == null ? 0 : picture.colorInfo.colorTransfer;
+        return Labels.of(picture == null ? 0 : picture.width, picture == null ? 0 : picture.height, rate, transfer == C.COLOR_TRANSFER_ST2084 ? "HDR" : transfer == C.COLOR_TRANSFER_HLG ? "HLG" : "",
+                sound == null || sound.sampleMimeType == null ? "" : sound.sampleMimeType, sound == null ? 0 : sound.channelCount);
+    }
+
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -146,7 +155,7 @@ public final class PlayActivity extends Activity {
         times[frames++] = time;
         if (frames < times.length) return;
         measured = 1;
-        float rate = FrameRate.of(times);
+        rate = FrameRate.of(times);
         later.post(() -> { if (player != null && getSharedPreferences("settings", MODE_PRIVATE).getBoolean("matching", true)) FrameRate.match(this, rate); });
     }
 
@@ -195,7 +204,7 @@ public final class PlayActivity extends Activity {
     }
 
     private final class Over extends View {
-        private final TextPaint title = look.words(56, Look.WHITE, 2), name = look.words(30, Look.WHITE, 1), small = look.words(26, Look.GREY, 0);
+        private final TextPaint title = look.words(56, Look.WHITE, 2), name = look.words(30, Look.WHITE, 1), small = look.words(26, Look.GREY, 0), label = look.words(21, Look.WHITE, 1);
         private final Paint shade = new Paint();
 
         Over(Context context) {
@@ -209,7 +218,14 @@ public final class PlayActivity extends Activity {
             on.scale(look.scale, look.scale);
             on.drawRect(0, 560, 1920, 1080, shade);
             float x = Look.write(on, what.channel, 96, 825, 800, name);
-            Look.write(on, "  •  " + Words.day(what.start) + ", " + Words.time(what.start), x, 825, 700, small);
+            x = Look.write(on, "  •  " + Words.day(what.start) + ", " + Words.time(what.start), x, 825, 700, small) + 24;
+            for (String one : labels()) {
+                float wide = label.measureText(one) + 24;
+                RectF where = new RectF(x, 807, x + wide, 843);
+                look.edge(on, where, 7, 0x90FFFFFF, 2);
+                on.drawText(one, x + 12, 832, label);
+                x += wide + 12;
+            }
             Look.write(on, Words.split(what.title)[0], 96, 888, 1728, title);
             long here = here(), all = Math.max(1, total());
             look.bar(on, 96, 944, 1728, 8, here / (float) all);
